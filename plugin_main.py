@@ -70,6 +70,7 @@ from .functions.getToolTipPosition import getToolTipPosition
 
 from .expressions.expression_geocodage import *
 from .expressions.expression_sigo import *
+from .expressions.expression_svn360 import *
 
 # DEV: Ajouter l'option d'ouvrir la fenêtre de Géocodage
 # DEV: Ajouter une option de modifer les sommet par RTSS chainage
@@ -573,6 +574,7 @@ class MtqPluginChainage:
                 QgsExpression.unregisterFunction('get_chainage')
                 QgsExpression.unregisterFunction('get_chainage_formater')
                 QgsExpression.unregisterFunction('get_distance_to_rtss')
+                QgsExpression.unregisterFunction('rtss_side')
                 QgsExpression.unregisterFunction('geocoder_line')
                 QgsExpression.unregisterFunction('geocoder_point')
                 QgsExpression.unregisterFunction('geocoder_polygon')
@@ -580,7 +582,8 @@ class MtqPluginChainage:
                 QgsExpression.unregisterFunction('lien_sigo_complet')
                 QgsExpression.unregisterFunction('lien_planiactif')
                 QgsExpression.unregisterFunction('lien_planiactif_complet')
-                QgsExpression.unregisterFunction('rtss_side')
+                QgsExpression.unregisterFunction('lien_svn360')
+                
             except: Utils.warningMessage(self.iface, "Les expressions du plugin n'ont pas pu être retiré.")
 
     def loadCustomExpressions(self):
@@ -591,6 +594,7 @@ class MtqPluginChainage:
                 QgsExpression.registerFunction(get_chainage) 
                 QgsExpression.registerFunction(get_chainage_formater) 
                 QgsExpression.registerFunction(get_distance_to_rtss)
+                QgsExpression.registerFunction(rtss_side)
                 QgsExpression.registerFunction(geocoder_line) 
                 QgsExpression.registerFunction(geocoder_point)
                 QgsExpression.registerFunction(geocoder_polygon)
@@ -598,7 +602,7 @@ class MtqPluginChainage:
                 QgsExpression.registerFunction(lien_sigo_complet)
                 QgsExpression.registerFunction(lien_planiactif)
                 QgsExpression.registerFunction(lien_planiactif_complet)
-                QgsExpression.registerFunction(rtss_side)
+                QgsExpression.registerFunction(lien_svn360)
                 
             except: Utils.warningMessage(self.iface, "Les expressions du plugin n'ont pas pu être ajouté.")
 
@@ -839,24 +843,30 @@ class MtqPluginChainage:
             num_rtss, chainage = '', ''
             
         # Actualiser les valeurs dans la barre d'outils
-        self.txt_chainage.setText(chainage)
-        self.txt_rtss.setText(num_rtss)
+        self.txt_chainage.setText(str(chainage))
+        self.txt_rtss.setText(str(num_rtss))
              
     def populateContextMenu(self, menu:QMenu, event:QgsMapMouseEvent):
-        """
-        Méthode que permet d'ajouter des options au menu du clique droit dans la carte
-        """
-        # Reproject le point du cursor
-        if self.need_reprojection: point = self.crs_transform.transform(event.mapPoint())
-        else: point = event.mapPoint()
-        # Get le point sur le rtss et chainage le plus proche du cursor
-        point_rtss = self.geocode.geocoderInversePoint(point)
-        feat_rtss = self.geocode.get(point_rtss.getRTSS())
-        # Définir les valeurs de RTSS/chainage
-        rtss, chainage, dist = point_rtss.getRTSS(), point_rtss.getChainage(), point_rtss.getOffset()
+        """ Méthode que permet d'ajouter des options au menu du clique droit dans la carte """
+        try:
+            # Reproject le point du cursor
+            if self.need_reprojection: point = self.crs_transform.transform(event.mapPoint())
+            else: point = event.mapPoint()
+            # Get le point sur le rtss et chainage le plus proche du cursor
+            point_rtss = self.geocode.geocoderInversePoint(point)
+            feat_rtss = self.geocode.get(point_rtss.getRTSS())
+            # Définir les valeurs de RTSS/chainage
+            rtss, chainage, dist = point_rtss.getRTSS(), point_rtss.getChainage(), point_rtss.getOffset()
+        # Afficher le message d'erreur si un problème survient dans le géocodage du point du curseur
+        except Exception as e:
+            Utils.warningMessage(
+                iface=self.iface,
+                message=f"Oups! Un problème est survenu dans le géocodage du point du curseur... Exception: {str(e)}",
+                subject="Menu contextuel: ")
+            return None
+        
         # Ajouter un sous menu pour copier les informations du RTSS
         subMenu = menu.addMenu('Copier les informations du RTSS')
-
         if feat_rtss and self.params.getValue("show_copie_menu_info"):
             # Ajouter une section au sous menu
             subMenu.addSection("Info sur RTSS: ")
@@ -906,7 +916,7 @@ class MtqPluginChainage:
                 f'RTSS et chaînage ({rtss.valueFormater()} {chainage.valueFormater(precision=self.params.getValue("precision_chainage"))})')
             action_copier_tout_formater.triggered.connect(
                 lambda *args: QgsApplication.clipboard().setText(f'{rtss.valueFormater()} {chainage.valueFormater(precision=self.params.getValue("precision_chainage"))}'))
-            
+     
     def setRaccourciChainage(self):
         """
         Permet de définir le raccourci de suivi du chainage selon les paramètres du plugin
