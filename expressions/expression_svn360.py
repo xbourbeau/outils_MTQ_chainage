@@ -1,14 +1,12 @@
-from ast import literal_eval
-
 from qgis.core import QgsGeometry, qgsfunction, QgsCoordinateReferenceSystem, QgsPointXY
 
 from ..mtq.functions.reprojections import reprojectPoint
-from ..mtq.core import SVN360, LocalisationSVN
+from ..mtq.core import SVN360
 from ..modules.PluginParametres import PluginParametres
 
 GROUP_NAME = PluginParametres().getValue("expression_group_name")
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def lien_svn360(point:QgsGeometry, point_direction:QgsGeometry, crs:QgsCoordinateReferenceSystem, rayon=50, feature=None, parent=None):
     """
     Permet de retourner un lien SIGO avec une vue sur un étendu d'une géometrie en entrée.<br>

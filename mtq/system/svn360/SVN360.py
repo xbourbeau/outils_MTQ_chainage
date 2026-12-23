@@ -137,7 +137,7 @@ class SVN360:
         info = self.get_info_from_trace(trace_id, loc=loc, rayon=rayon)
         if info:
             url = info.get("imageUrl")
-            if output_file is None: output_file = os.path.join(os.path.expanduser("~") + '\Downloads\\', os.path.basename(url))
+            if output_file is None: output_file = os.path.join(os.path.join(os.path.expanduser("~"),"Downloads"), os.path.basename(url))
             downloadFile(info.get("imageUrl"), output_file)
             return output_file
 
@@ -156,7 +156,7 @@ class SVN360:
                 url = f"https://svn360.mtq.min.intra/api/Trace/Rtss/{loc.rtss()}/Chainage/{loc.chainage()}/Rayon/{rayon}"
             else:
                 url = f"https://svn360.mtq.min.intra/api/Trace/CoordonneeX/{loc.x()}/CoordonneeY/{loc.y()}/Epsg/{loc.epsg()}/Rayon/{rayon}"
-            response = self.session.get(url, timeout=200)
+            response = self.session.get(url, timeout=200, verify=False)
             # Erreur si status code != 200
             response.raise_for_status()
             
@@ -187,7 +187,7 @@ class SVN360:
                 url = f"https://svn360.mtq.min.intra/api/Trace/Rtss/{loc.rtss()}/Chainage/{loc.chainage()}/Rayon/{rayon}"
             else:
                 url = f"https://svn360.mtq.min.intra/api/Trace/CoordonneeX/{loc.x()}/CoordonneeY/{loc.y()}/Epsg/{loc.epsg()}/Rayon/{rayon}"
-            response = self.session.get(url, timeout=200)
+            response = self.session.get(url, timeout=200, verify=False)
             # Erreur si status code != 200
             response.raise_for_status()
             
@@ -219,7 +219,7 @@ class SVN360:
                 url = f"https://svn360.mtq.min.intra/api/PositionGps/Trace/{trace_id}/Rtss/{loc.rtss()}/Chainage/{loc.chainage()}/Rayon/{rayon}"
             else:
                 url = f"https://svn360.mtq.min.intra/api/PositionGps/Trace/{trace_id}/CoordonneeX/{loc.x()}/CoordonneeY/{loc.y()}/Epsg/{loc.epsg()}/Rayon/{rayon}"
-            response = self.session.get(url, timeout=200)
+            response = self.session.get(url, timeout=200, verify=False)
             # Erreur si status code != 200
             response.raise_for_status()  
             
@@ -250,7 +250,7 @@ class SVN360:
                 url = f"https://svn360.mtq.min.intra/api/PositionGps/Trace/{trace_id}/Rtss/{loc.rtss()}/Chainage/{loc.chainage()}/Rayon/{rayon}"
             else:
                 url = f"https://svn360.mtq.min.intra/api/PositionGps/Trace/{trace_id}/CoordonneeX/{loc.x()}/CoordonneeY/{loc.y()}/Epsg/{loc.epsg()}/Rayon/{rayon}"
-            response = self.session.get(url, timeout=200)
+            response = self.session.get(url, timeout=200, verify=False)
             # Erreur si status code != 200
             response.raise_for_status()  
             

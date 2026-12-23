@@ -1,4 +1,3 @@
-from itertools import chain
 from qgis.core import QgsGeometry, qgsfunction
 from qgis.utils import plugins
 
@@ -6,7 +5,7 @@ from ..modules.PluginParametres import PluginParametres
 
 GROUP_NAME = PluginParametres().getValue("expression_group_name")
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def formater_rtss(rtss, feature, parent):
   """
   Permet de retourner un RTSS ou un RTS formaté avec les tirets<br>
@@ -24,7 +23,7 @@ def formater_rtss(rtss, feature, parent):
   # Retourner le RTSS formater
   return "-".join(sections)
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def formater_chainage(chainage, feature, parent):
     """
     Permet de retourner un chainage formaté avec le signe de "+" qui sépare les miller<br>
@@ -66,7 +65,7 @@ def formater_chainage(chainage, feature, parent):
     # Retourner le nombre selon le formatage définie 
     return str(millier) + "+" + number_format.format(chainage - (millier*1000)) 
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def deformater_rtss(rtss, feature, parent):
   """
   Permet de retourner un RTSS ou un RTS à partir d'un RTSS ou un RTS formaté<br>
@@ -83,7 +82,7 @@ def deformater_rtss(rtss, feature, parent):
   try: return rtss.replace("-", "")
   except: raise Exception("Impossible de retirer le tiret du RTSS")
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def deformater_chainage(chainage, feature, parent):
     """
     Permet de retourner un chainage non formaté à partir d'un chainage formaté<br>
@@ -119,7 +118,7 @@ def deformater_chainage(chainage, feature, parent):
         return val_convertie
     except: raise Exception("Impossible de convertir le chainage en chiffre")
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def get_rtss(geom_point, feature, parent):
     """
     Permet de retourner le RTSS le plus proche d'une geometry ponctuel<br>
@@ -137,7 +136,7 @@ def get_rtss(geom_point, feature, parent):
     except: val = ""
     return val
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def get_rtss_formater(geom_point, feature, parent):
     """
     Permet de retourner le RTSS formater le plus proche d'une geometry ponctuel<br>
@@ -155,7 +154,7 @@ def get_rtss_formater(geom_point, feature, parent):
     except: val = ""
     return val
     
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def get_chainage(geom_point, rtss=None, feature=None, parent=None):
     """
     Permet de retourner le chainage le plus proche d'une geometry ponctuel<br>
@@ -178,7 +177,7 @@ def get_chainage(geom_point, rtss=None, feature=None, parent=None):
     except: val = ""
     return val
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def get_chainage_formater(geom_point, rtss=None, feature=None, parent=None):
     """
     Permet de retourner le chainage formater le plus proche d'une geometry ponctuel<br>
@@ -201,7 +200,7 @@ def get_chainage_formater(geom_point, rtss=None, feature=None, parent=None):
     except: val = ""
     return val
     
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def get_distance_to_rtss(geom_point, rtss=None, feature=None, parent=None):
     """
     Permet de retourner la distance du RTSS le plus proche d'une geometry ponctuel<br>
@@ -223,7 +222,7 @@ def get_distance_to_rtss(geom_point, rtss=None, feature=None, parent=None):
     except: val = ""
     return val
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def geocoder_point(rtss, chainage, offset, feature, parent):
     """
     Permet de retourner une geometrie représentant un point au RTSS/chainage/offset<br>
@@ -249,7 +248,7 @@ def geocoder_point(rtss, chainage, offset, feature, parent):
     except: geom_point = QgsGeometry()
     return geom_point
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def geocoder_line(rtss, list_chainage, list_offset, feature, parent):
     """
     Permet de retourner une geometrie représentant une ligne sur le RTSS pour les chainage et offset<br>
@@ -275,7 +274,7 @@ def geocoder_line(rtss, list_chainage, list_offset, feature, parent):
     except: geom_line = QgsGeometry()
     return geom_line
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def geocoder_polygon(rtss, list_chainage, list_offset, feature, parent):
     """
     Permet de retourner une geometrie représentant un polygone sur le RTSS pour les chainage et offset<br>
@@ -301,7 +300,7 @@ def geocoder_polygon(rtss, list_chainage, list_offset, feature, parent):
     except: geom_polygon = QgsGeometry()
     return geom_polygon
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def rtss_side(rtss, geom_point, feature, parent):
     """
     Permet de retourner de qu'elle côté d'un RTSS est un point. 

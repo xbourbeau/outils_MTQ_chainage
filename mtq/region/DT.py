@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-from ..functions.reprojections import reprojectGeometry
 from typing import Union
 from qgis.core import QgsGeometry, QgsCoordinateReferenceSystem
 from .Region import Region
@@ -26,6 +25,8 @@ class DT (Region):
     def __repr__ (self): return f"DT: {self.name()} ({self.code(as_string=True)})"
 
     def __iter__(self): return self.dict_cs.values().__iter__()
+
+    def __hash__(self): return hash(self.__str__())
 
     def __eq__(self, other):
         if isinstance(other, DT): return self.code() == other.code()

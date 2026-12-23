@@ -24,11 +24,12 @@
 import os
 from qgis.gui import QgisInterface
 from qgis.PyQt import uic
-from qgis.core import QgsProject
+from qgis.core import QgsProject, QgsApplication
 from qgis.PyQt.QtCore import pyqtSignal
 from qgis.PyQt.QtWidgets import QDialog
 
 from ..modules.PluginParametres import PluginParametres
+from ..tasks.TaskAtlasPages import TaskAtlasPages
 from ..mtq.core import Geocodage
 
 FORM_CLASS, _ = uic.loadUiType(os.path.join(os.path.dirname(__file__), 'fenetre_create_atlas.ui'))
@@ -37,13 +38,13 @@ class fenetreCreateAtlas(QDialog, FORM_CLASS):
 
     closing_window = pyqtSignal()
     
-    def __init__(self, iface:QgisInterface, geocode:Geocodage, parent=None):
+    def __init__(self, iface:QgisInterface, geocode:Geocodage, layer_rtss, parent=None):
         # Référence de l'interface QGIS
         self.iface = iface
         # Module de géocodage 
         self.geocode = geocode
         # Référence à la couche des RTSS
-        self.layer_rtss = None
+        self.layer_rtss = layer_rtss
         # Constructor
         super(fenetreCreateAtlas, self).__init__(parent)
         # Set up l'interface
@@ -53,12 +54,15 @@ class fenetreCreateAtlas(QDialog, FORM_CLASS):
         # Répertoire du plugin
         self.plugin_dir = os.path.dirname(os.path.dirname(__file__))
         # Connexions
-        self.gbx_scale.toggled.connect(self.useScale)
-        self.btn_creer.clicked.connect(self.createAtlas)
-        
-        # Définir l'image du logo de l'outil
-        self.lbl_logo.setPixmap(self.params.getPixmap("atlas"))
-        self.lbl_logo.setScaledContents(True)
+        self.gbx_scale.toggled.connect(self.use_scale)
+        self.btn_creer.clicked.connect(self.create_layer_atlas)
+        self.btn_creer.setDefault(True)
+        self.btn_cancel.clicked.connect(self.close)
+
+        self.set_groupbox_style(self.groupBox)
+        self.set_groupbox_style(self.groupBox_5)
+        self.set_button_style(self.btn_creer, hover=True)
+        self.set_button_style(self.btn_cancel, hover=True)
     
     def closeEvent(self, event):
         if self.isVisible():
@@ -67,29 +71,27 @@ class fenetreCreateAtlas(QDialog, FORM_CLASS):
             # Fermer la fenêtre
             event.accept()
     
-    def getPageSize(self, spinbox):
+    def get_page_size(self, spinbox):
         """ Permet de retourner une dimmentions de la page en mètres """
         # Valeur de hauteur et de largeur si le mode échelle est coché
         if self.gbx_scale.isChecked(): return (spinbox.value()/1000) * self.spx_scale.value()
         # Valeur de hauteur et de largeur si le mode échelle est décoché
         else: return spinbox.value()
 
-    def getPageHeight(self):
+    def get_page_height(self):
         """ Permet de retourner la hauteur de la page en mètres """
-        return self.getPageSize(self.spx_haut)
+        return self.get_page_size(self.spx_haut)
     
-    def getPageWidth(self):
+    def get_page_width(self):
         """ Permet de retourner la largeur de la page en mètres """
-        return self.getPageSize(self.spx_large)
-
-    def setLayer(self, layer_id): self.layer_rtss = QgsProject.instance().mapLayer(layer_id)
+        return self.get_page_size(self.spx_large)
     
     def setInterfaceActive(self):
         if self.isVisible(): self.raise_()
         else: 
             self.show()
 
-    def useScale(self, is_checked):
+    def use_scale(self, is_checked):
         """ Sélection du mode échelle de la carte """
         # Activer l'option d'ajustement selon l'échelle lorsque coché
         if is_checked: suffix, tooltip = " mm", "la carte"
@@ -102,24 +104,108 @@ class fenetreCreateAtlas(QDialog, FORM_CLASS):
         self.spx_large.setSuffix(suffix)
         self.spx_haut.setToolTip("Largeur de la page dans " + tooltip)
     
-    def createAtlas(self):
+    def create_layer_atlas(self):
         # Listes des LineRTSS représentant les RTSS selectionnées
-        list_rtss = []
-        for feat in self.layer_rtss.selectedFeatures():
-            feat_rtss = self.geocode.get(feat[self.params.getValue("field_num_rtss")])
-            list_rtss.append(feat_rtss.asLineRTSS())
-        
-        # Création des géométries des pages d'atlas
-        atlas_layer = self.geocode.getAtlasLayer(
-            list_locs=list_rtss,
-            width=self.getPageWidth(),
-            height=self.getPageHeight(),
+        field_num_rtss = self.params.getValue("field_num_rtss")
+        list_rtss = [self.geocode.get(feat[field_num_rtss]).asLineRTSS() for feat in self.layer_rtss.selectedFeatures()]
+
+        task = TaskAtlasPages(
+            self.geocode,
+            list_line_rtss=list_rtss,
+            width=self.get_page_width(),
+            height=self.get_page_height(),
             overlap=self.spx_overlap.value(),
             start_offset=self.spx_start_offset.value(),
-            vertical_margin=self.spx_vert_marg.value())
-        # Appliquer le style
-        atlas_layer.loadNamedStyle(self.params.getValue("layer_atlas_style"))
-        # Ajout de la couche des pages d'atlas au projet
-        QgsProject.instance().addMapLayer(atlas_layer)
+            vertical_margin=self.spx_vert_marg.value()
+        )
+        task.taskCompleted.connect(lambda: self.add_layer_to_map(self.iface, task.get_layer(), style=self.params.getValue("layer_atlas_style")))
+        # Ajouter la tâche
+        QgsApplication.taskManager().addTask(task)
         self.close()
+
+    # ===========================================================
+    #                    Styles
+    # ===========================================================
+    def set_groupbox_style(self, groupbox):
+        groupbox.setStyleSheet("""
+            QGroupBox {
+                background-color: white;
+                border: 1px solid #B0B0B0;
+                border-radius: 5px;
+                margin-top: 12px;
+                padding: 4px;
+            }
+
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                subcontrol-position: top left;
+                background-color: #4682b4;
+                color: white;
+                padding: 4px 6px;
+                border-radius: 3px;
+                left: 10px;
+            }
+            /* GroupBox cochable */
+            QGroupBox:checkable::indicator {
+                width: 14px;
+                height: 14px;
+            }
+
+            QGroupBox:checkable::title {
+                padding-left: 6px;
+            }
+
+            /* GroupBox désactivé */
+            QGroupBox:disabled {
+                background-color: #F5F5F5;
+                border-color: #D0D0D0;
+            }
+
+            QGroupBox::title:disabled {
+                background-color: #A0A0A0;
+                color: #EEEEEE;
+            }
+        """)
+    
+    def set_button_style(self, button, hover=False):
+        if button.isChecked():
+            button.setStyleSheet("""
+                QPushButton {
+                    background-color: #4682b4;
+                    color: white;
+                    border-radius: 6px;
+                    padding: 8px 16px;
+                }
+            """)
+        else:
+            if hover: button.setStyleSheet("""
+                    QPushButton {
+                        background-color: #d3d3d3;
+                        color: black;
+                        border-radius: 6px;
+                        padding: 8px 16px;
+                    }
+                    QPushButton:hover {
+                        background-color: #4682b4;
+                        color: white;
+                    }
+                """)
+            else: button.setStyleSheet("""
+                    QPushButton {
+                        background-color: #d3d3d3;
+                        color: black;
+                        border-radius: 6px;
+                        padding: 8px 16px;
+                    }
+                    QPushButton:disabled {
+                        color: #787878;
+                    }
+                """)
+        
+    @staticmethod
+    def add_layer_to_map(iface:QgisInterface, layer, style=None):
+        layer_added = QgsProject.instance().addMapLayer(layer)
+        if style and layer_added: 
+            layer_added.loadNamedStyle(style)
+            iface.layerTreeView().refreshLayerSymbology(layer_added.id())
         

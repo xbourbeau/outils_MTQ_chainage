@@ -55,9 +55,9 @@ class GeopackageLayerMTQ(LayerMTQ):
             tags=tags,
             lien_geocatalogue=lien_geocatalogue)
 
-    def __str__ (self): return f"GeopackageLayerMTQ {self.name()}"
+    def __str__ (self): return self.name()
     
-    def __repr__ (self): return f"GeopackageLayerMTQ {self.name()}"
+    def __repr__ (self): return f"GeopackageLayerMTQ: ({self.name()})"
 
     def createRequestExtent(self, extent:QgsRectangle):
         return f'''fid IN (SELECT id FROM rtree_{self.source().split("=")[1]}_geom as indexr 
@@ -83,11 +83,11 @@ class GeopackageLayerMTQ(LayerMTQ):
         # Vérifier si une DT est spécifié
         if kwargs.get("dt", False) and self.dt_field_name != "":
             # Ajouter une requete pour filtrer par DT
-            where.append(self.createRequestDT(dt=kwargs["dt"]))
+            where.append(self.createRequestDT(list_dt=kwargs["dt"]))
         # Vérifier si une CS est spécifié
         if kwargs.get("cs", False) and self.cs_field_name != "":
             # Ajouter une requete pour filtrer par CS
-            where.append(self.createRequestCS(cs=kwargs["cs"]))
+            where.append(self.createRequestCS(list_cs=kwargs["cs"]))
         # Vérifier si des ID sont spécifié
         if "ids" in kwargs and self.key_field_name != "":
             # Ajouter une requete pour filtrer par ID

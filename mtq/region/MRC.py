@@ -19,7 +19,8 @@ class MRC(Region):
             region_code=mrc_code,
             region_name=mrc_name,
             geom=geom,
-            crs=crs)
+            crs=crs,
+            z_fill=3)
         self.dict_mun:dict[int, Municipalite] = {}
     
     def __str__ (self): return f"{self.name()} ({self.code(as_string=True)})"

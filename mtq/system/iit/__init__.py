@@ -7,9 +7,4 @@ Couriel: xavier.bourbeau@transport.gouv.qc.ca
 
 """
 
-__all__ = ["EspaceVert", "SystemIIT", "ElementInventaire", "Marquage"]
-
-#from .EspaceVert import EspaceVert
-#from .SystemIIT import SystemIIT
-#from .ElementInventaire import ElementInventaire
-#from .Marquage import Marquage
+__all__ = ["ElementIIT", "Global", "IIT", "Types"]

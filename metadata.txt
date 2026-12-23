@@ -4,8 +4,9 @@
 [general]
 name=Chainage Transports Québec
 qgisMinimumVersion=3.38
+qgisMaximumVersion=4.99
 description=Regroupe les outils pratiques pour les RTSS/Chainage
-version=3.4.2
+version=3.5.0
 author=Xavier Bourbeau
 email=xavier.bourbeau@transports.gouv.qc.ca
 

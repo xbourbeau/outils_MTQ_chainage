@@ -1,0 +1,941 @@
+{
+    "features": [
+        {
+            "properties": {
+                "code": "010",
+                "nom": "Communauté maritime des Îles-de-la-Madeleine",
+                "population": 12907,
+                "regAdminCode": "11"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "020",
+                "nom": "Le Rocher-Percé",
+                "population": 16990,
+                "regAdminCode": "11"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "030",
+                "nom": "La Côte-de-Gaspé",
+                "population": 17962,
+                "regAdminCode": "11"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "040",
+                "nom": "La Haute-Gaspésie",
+                "population": 10988,
+                "regAdminCode": "11"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "050",
+                "nom": "Bonaventure",
+                "population": 17999,
+                "regAdminCode": "11"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "060",
+                "nom": "Avignon",
+                "population": 15202,
+                "regAdminCode": "11"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "070",
+                "nom": "La Matapédia",
+                "population": 17773,
+                "regAdminCode": "01"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "080",
+                "nom": "La Matanie",
+                "population": 21161,
+                "regAdminCode": "01"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "090",
+                "nom": "La Mitis",
+                "population": 18548,
+                "regAdminCode": "01"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "100",
+                "nom": "Rimouski-Neigette",
+                "population": 60097,
+                "regAdminCode": "01"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "110",
+                "nom": "Les Basques",
+                "population": 8966,
+                "regAdminCode": "01"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "120",
+                "nom": "Rivière-du-Loup",
+                "population": 36429,
+                "regAdminCode": "01"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "130",
+                "nom": "Témiscouata",
+                "population": 20064,
+                "regAdminCode": "01"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "140",
+                "nom": "Kamouraska",
+                "population": 21475,
+                "regAdminCode": "01"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "150",
+                "nom": "Charlevoix-Est",
+                "population": 15646,
+                "regAdminCode": "03"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "160",
+                "nom": "Charlevoix",
+                "population": 14287,
+                "regAdminCode": "03"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "170",
+                "nom": "L'Islet",
+                "population": 17816,
+                "regAdminCode": "12"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "180",
+                "nom": "Montmagny",
+                "population": 22969,
+                "regAdminCode": "12"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "190",
+                "nom": "Bellechasse",
+                "population": 39550,
+                "regAdminCode": "12"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "200",
+                "nom": "L'Île-d'Orléans",
+                "population": 6703,
+                "regAdminCode": "03"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "210",
+                "nom": "La Côte-de-Beaupré",
+                "population": 32755,
+                "regAdminCode": "03"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "220",
+                "nom": "La Jacques-Cartier",
+                "population": 51717,
+                "regAdminCode": "03"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "230",
+                "nom": "Québec",
+                "population": 636481,
+                "regAdminCode": "03"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "251",
+                "nom": "Lévis",
+                "population": 161582,
+                "regAdminCode": "12"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "260",
+                "nom": "La Nouvelle-Beauce",
+                "population": 41199,
+                "regAdminCode": "12"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "270",
+                "nom": "Beauce-Centre",
+                "population": 20071,
+                "regAdminCode": "12"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "280",
+                "nom": "Les Etchemins",
+                "population": 17765,
+                "regAdminCode": "12"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "290",
+                "nom": "Beauce-Sartigan",
+                "population": 56180,
+                "regAdminCode": "12"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "300",
+                "nom": "Le Granit",
+                "population": 21935,
+                "regAdminCode": "05"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "310",
+                "nom": "Les Appalaches",
+                "population": 45152,
+                "regAdminCode": "12"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "320",
+                "nom": "L'Érable",
+                "population": 24625,
+                "regAdminCode": "17"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "330",
+                "nom": "Lotbinière",
+                "population": 37751,
+                "regAdminCode": "12"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "340",
+                "nom": "Portneuf",
+                "population": 59298,
+                "regAdminCode": "03"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "350",
+                "nom": "Mékinac",
+                "population": 13197,
+                "regAdminCode": "04"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "360",
+                "nom": "Shawinigan",
+                "population": 51820,
+                "regAdminCode": "04"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "371",
+                "nom": "Trois-Rivières",
+                "population": 149423,
+                "regAdminCode": "04"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "372",
+                "nom": "Les Chenaux",
+                "population": 20457,
+                "regAdminCode": "04"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "380",
+                "nom": "Bécancour",
+                "population": 22453,
+                "regAdminCode": "17"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "390",
+                "nom": "Arthabaska",
+                "population": 77616,
+                "regAdminCode": "17"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "400",
+                "nom": "Les Sources",
+                "population": 15153,
+                "regAdminCode": "05"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "410",
+                "nom": "Le Haut-Saint-François",
+                "population": 24301,
+                "regAdminCode": "05"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "420",
+                "nom": "Le Val-Saint-François",
+                "population": 33318,
+                "regAdminCode": "05"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "430",
+                "nom": "Sherbrooke",
+                "population": 184478,
+                "regAdminCode": "05"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "440",
+                "nom": "Coaticook",
+                "population": 19788,
+                "regAdminCode": "05"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "450",
+                "nom": "Memphrémagog",
+                "population": 60092,
+                "regAdminCode": "05"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "460",
+                "nom": "Brome-Missisquoi",
+                "population": 70554,
+                "regAdminCode": "05"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "470",
+                "nom": "La Haute-Yamaska",
+                "population": 98146,
+                "regAdminCode": "05"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "480",
+                "nom": "Acton",
+                "population": 16491,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "490",
+                "nom": "Drummond",
+                "population": 115772,
+                "regAdminCode": "17"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "500",
+                "nom": "Nicolet-Yamaska",
+                "population": 24537,
+                "regAdminCode": "17"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "510",
+                "nom": "Maskinongé",
+                "population": 38880,
+                "regAdminCode": "04"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "520",
+                "nom": "D'Autray",
+                "population": 47664,
+                "regAdminCode": "14"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "530",
+                "nom": "Pierre-De Saurel",
+                "population": 53897,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "540",
+                "nom": "Les Maskoutains",
+                "population": 94473,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "550",
+                "nom": "Rouville",
+                "population": 39434,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "560",
+                "nom": "Le Haut-Richelieu",
+                "population": 125879,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "570",
+                "nom": "La Vallée-du-Richelieu",
+                "population": 137068,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "580",
+                "nom": "Longueuil",
+                "population": 459212,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "590",
+                "nom": "Marguerite-D'Youville",
+                "population": 83666,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "600",
+                "nom": "L'Assomption",
+                "population": 135416,
+                "regAdminCode": "14"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "610",
+                "nom": "Joliette",
+                "population": 75511,
+                "regAdminCode": "14"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "620",
+                "nom": "Matawinie",
+                "population": 61082,
+                "regAdminCode": "14"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "630",
+                "nom": "Montcalm",
+                "population": 65490,
+                "regAdminCode": "14"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "640",
+                "nom": "Les Moulins",
+                "population": 182848,
+                "regAdminCode": "14"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "650",
+                "nom": "Laval",
+                "population": 459650,
+                "regAdminCode": "13"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "660",
+                "nom": "Montréal",
+                "population": 2170228,
+                "regAdminCode": "06"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "670",
+                "nom": "Roussillon",
+                "population": 208440,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "680",
+                "nom": "Les Jardins-de-Napierville",
+                "population": 32552,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "690",
+                "nom": "Le Haut-Saint-Laurent",
+                "population": 26733,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "700",
+                "nom": "Beauharnois-Salaberry",
+                "population": 75540,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "710",
+                "nom": "Vaudreuil-Soulanges",
+                "population": 170687,
+                "regAdminCode": "16"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "720",
+                "nom": "Deux-Montagnes",
+                "population": 109505,
+                "regAdminCode": "15"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "730",
+                "nom": "Thérèse-De Blainville",
+                "population": 169251,
+                "regAdminCode": "15"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "740",
+                "nom": "Mirabel",
+                "population": 68402,
+                "regAdminCode": "15"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "750",
+                "nom": "La Rivière-du-Nord",
+                "population": 150820,
+                "regAdminCode": "15"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "760",
+                "nom": "Argenteuil",
+                "population": 38581,
+                "regAdminCode": "15"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "770",
+                "nom": "Les Pays-d'en-Haut",
+                "population": 50435,
+                "regAdminCode": "15"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "780",
+                "nom": "Les Laurentides",
+                "population": 54454,
+                "regAdminCode": "15"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "790",
+                "nom": "Antoine-Labelle",
+                "population": 38189,
+                "regAdminCode": "15"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "800",
+                "nom": "Papineau",
+                "population": 27567,
+                "regAdminCode": "07"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "810",
+                "nom": "Gatineau",
+                "population": 305437,
+                "regAdminCode": "07"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "820",
+                "nom": "Les Collines-de-l'Outaouais",
+                "population": 59166,
+                "regAdminCode": "07"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "830",
+                "nom": "La Vallée-de-la-Gatineau",
+                "population": 21859,
+                "regAdminCode": "07"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "840",
+                "nom": "Pontiac",
+                "population": 15027,
+                "regAdminCode": "07"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "850",
+                "nom": "Témiscamingue",
+                "population": 16295,
+                "regAdminCode": "08"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "860",
+                "nom": "Rouyn-Noranda",
+                "population": 43077,
+                "regAdminCode": "08"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "870",
+                "nom": "Abitibi-Ouest",
+                "population": 20386,
+                "regAdminCode": "08"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "880",
+                "nom": "Abitibi",
+                "population": 25102,
+                "regAdminCode": "08"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "890",
+                "nom": "La Vallée-de-l'Or",
+                "population": 44063,
+                "regAdminCode": "08"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "900",
+                "nom": "La Tuque",
+                "population": 15597,
+                "regAdminCode": "04"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "910",
+                "nom": "Le Domaine-du-Roy",
+                "population": 31408,
+                "regAdminCode": "02"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "920",
+                "nom": "Maria-Chapdelaine",
+                "population": 24316,
+                "regAdminCode": "02"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "930",
+                "nom": "Lac-Saint-Jean-Est",
+                "population": 53866,
+                "regAdminCode": "02"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "941",
+                "nom": "Saguenay",
+                "population": 151946,
+                "regAdminCode": "02"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "942",
+                "nom": "Le Fjord-du-Saguenay",
+                "population": 24905,
+                "regAdminCode": "02"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "950",
+                "nom": "La Haute-Côte-Nord",
+                "population": 10062,
+                "regAdminCode": "09"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "960",
+                "nom": "Manicouagan",
+                "population": 29989,
+                "regAdminCode": "09"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "971",
+                "nom": "Sept-Rivières",
+                "population": 34372,
+                "regAdminCode": "09"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "972",
+                "nom": "Caniapiscau",
+                "population": 3731,
+                "regAdminCode": "09"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "981",
+                "nom": "Minganie",
+                "population": 6586,
+                "regAdminCode": "09"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "982",
+                "nom": "Le Golfe-du-Saint-Laurent",
+                "population": 4623,
+                "regAdminCode": "09"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "991",
+                "nom": "Jamésie",
+                "population": 13407,
+                "regAdminCode": "10"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "992",
+                "nom": "Administration régionale Kativik",
+                "population": 14554,
+                "regAdminCode": "10"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "993",
+                "nom": "Nouveau toponyme à venir",
+                "population": 19330,
+                "regAdminCode": "10"
+            },
+            "type": "Feature"
+        }
+    ],
+    "type": "FeatureCollection"
+}

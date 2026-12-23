@@ -22,39 +22,72 @@
  ***************************************************************************/
 """
 import os
-import processing
-from qgis.PyQt import QtWidgets, uic
-from qgis.core import QgsProcessingFeatureSourceDefinition
-from qgis.gui import QgsMapCanvas
+from qgis.PyQt.QtWidgets import QToolButton, QDialog, QWidgetAction, QMenu, QSpinBox, QHBoxLayout, QLabel, QWidget
+from qgis.PyQt import uic
+from qgis.core import QgsApplication, QgsVectorLayer, QgsProject
+from qgis.gui import QgisInterface
 from qgis.PyQt.QtCore import pyqtSignal
 
-from ..functions.addLayerToMap import addLayerToMap
-# Class pour la gestion des paramètre du plugin
+from ..tasks.TaskIntervalChainage import TaskIntervalChainage
 from ..modules.PluginParametres import PluginParametres
+from ..mtq.core import Geocodage, RTSS
 
 FORM_CLASS, _ = uic.loadUiType(os.path.join(os.path.dirname(__file__), 'fenetre_selection_interval.ui'))
 
-class fenetreSelectionInterval(QtWidgets.QDialog, FORM_CLASS):
+class fenetreSelectionInterval(QDialog, FORM_CLASS):
 
     closing_window = pyqtSignal()
 
-    def __init__(self, canvas:QgsMapCanvas, parent=None):
+    def __init__(self, iface:QgisInterface, geocode:Geocodage, layer_rtss:QgsVectorLayer, parent=None):
         """Constructor."""
-        self.canvas = canvas
+        self.iface = iface
+        self.geocode = geocode
+        self.layer_rtss = layer_rtss
         super(fenetreSelectionInterval, self).__init__(parent)
         self.setupUi(self)
         self.params = PluginParametres()
-        # Définir l'image du logo de l'outil
-        self.lbl_logo.setPixmap(self.params.getPixmap("chainage"))
-        self.lbl_logo.setScaledContents(True)
+
+        self.set_button_style(self.btn_ok, hover=True)
+        self.set_button_style(self.btn_cancel, hover=True)
+        self.set_groupbox_style(self.groupBox)
+
+        choix_precision_menu = QMenu()
+
+        self.spx = QSpinBox()
+        self.spx.setRange(-3, 3)
+        self.spx.setValue(0)
+        self.spx.setStyleSheet("QSpinBox {padding: 2px 10px; margin: 2px;}")
+        self.spx.valueChanged.connect(self.update_precision)
+
+        lbl = QLabel("Précision :")
+
+        # Créer un widget contenant le layout
+        widget = QWidget()
+        layout = QHBoxLayout(widget)
+        layout.setContentsMargins(8, 4, 8, 4)
+        layout.addWidget(lbl)
+        layout.addWidget(self.spx)
+
+        # Ajouter le widget au menu
+        action = QWidgetAction(choix_precision_menu)
+        action.setDefaultWidget(widget)
+        choix_precision_menu.addAction(action)
+
+        # Configurer le bouton
+        self.act_options.setMenu(choix_precision_menu)
+        self.act_options.setToolTip("Définir la précision de l'intervalle à utiliser")
+        self.act_options.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.act_options.setIcon(self.params.getIcon("parametres"))
 
         # Apppler la fonction lorsque l'interval est accepter par l'utilisateur
-        self.buttonBox.accepted.connect(self.execute)
+        self.btn_ok.clicked.connect(self.execute)
+        self.btn_ok.setDefault(True)
+        self.btn_cancel.clicked.connect(self.close)
 
     def setInterfaceActive(self):
         if self.isVisible(): self.raise_()
         else: 
-            self.setPrecision()
+            self.set_default_precision()
             self.show()
 
     def closeEvent(self, event):
@@ -69,23 +102,20 @@ class fenetreSelectionInterval(QtWidgets.QDialog, FORM_CLASS):
         La méthode est appeller lorsque le bouton "ok" de la fenêtre du choix d'interval
         est clické.
         """
-        # L'interval défini dans la fenêtre par l'utilisateur
-        interval = self.spx_intervalle.value()
-        
-        # Définir les paramètres du script
-        params = {'INPUT_RTSS': QgsProcessingFeatureSourceDefinition(self.params.getValue("layer_rtss"), True),
-                'INPUT_FIELD_LONG': self.params.getValue("field_chainage_fin"),
-                'INPUT_FIELD_RTSS': self.params.getValue("field_num_rtss"),
-                'INPUT_INTERVAL': interval,
-                'OUTPUT': f"memory:Chainage ({interval}m)"}
-        # Lancer le script "Générer des point de chaînage sur un RTSS"
-        result = processing.run("MTQ:generateChainagePointOnRTSS", params)
-        # La couche vectorielle (point) résultante du script 
-        addLayerToMap(self.canvas, result['OUTPUT'], style=self.params.getValue("layer_chainage_style"))
+        field_rtss = self.params.getValue("field_num_rtss")
+        selected_rtss = [RTSS(feat[field_rtss]) for feat in self.layer_rtss.selectedFeatures()]
+
+        task = TaskIntervalChainage(self.geocode, selected_rtss=selected_rtss, interval_chainage=self.spx_intervalle.value())
+        task.taskCompleted.connect(lambda: self.add_layer_to_map(self.iface, task.get_layer(), style=self.params.getValue("layer_chainage_style")))
+        # Ajouter la tâche
+        QgsApplication.taskManager().addTask(task)
         self.close()
 
-    def setPrecision(self):
+    def set_default_precision(self):
         precision = self.params.getValue("precision_chainage")
+        self.update_precision(precision)
+
+    def update_precision(self, precision:int):
         single_step = 10
         if precision < 0: single_step = single_step ** abs(precision)
         minimum = 10 ** (precision * -1)
@@ -93,3 +123,89 @@ class fenetreSelectionInterval(QtWidgets.QDialog, FORM_CLASS):
         self.spx_intervalle.setDecimals(precision)
         self.spx_intervalle.setSingleStep(single_step)
         self.spx_intervalle.setMinimum(minimum)
+
+    # ===========================================================
+    #                    Styles
+    # ===========================================================
+    def set_groupbox_style(self, groupbox):
+        groupbox.setStyleSheet("""
+            QGroupBox {
+                background-color: white;
+                border: 1px solid #B0B0B0;
+                border-radius: 5px;
+                margin-top: 12px;
+                padding: 4px;
+            }
+
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                subcontrol-position: top left;
+                background-color: #4682b4;
+                color: white;
+                padding: 4px 6px;
+                border-radius: 3px;
+                left: 10px;
+            }
+            /* GroupBox cochable */
+            QGroupBox:checkable::indicator {
+                width: 14px;
+                height: 14px;
+            }
+
+            QGroupBox:checkable::title {
+                padding-left: 6px;
+            }
+
+            /* GroupBox désactivé */
+            QGroupBox:disabled {
+                background-color: #F5F5F5;
+                border-color: #D0D0D0;
+            }
+
+            QGroupBox::title:disabled {
+                background-color: #A0A0A0;
+                color: #EEEEEE;
+            }
+        """)
+ 
+    def set_button_style(self, button, hover=False):
+        if button.isChecked():
+            button.setStyleSheet("""
+                QPushButton {
+                    background-color: #4682b4;
+                    color: white;
+                    border-radius: 6px;
+                    padding: 8px 16px;
+                }
+            """)
+        else:
+            if hover: button.setStyleSheet("""
+                    QPushButton {
+                        background-color: #d3d3d3;
+                        color: black;
+                        border-radius: 6px;
+                        padding: 8px 16px;
+                    }
+                    QPushButton:hover {
+                        background-color: #4682b4;
+                        color: white;
+                    }
+                """)
+            else: button.setStyleSheet("""
+                    QPushButton {
+                        background-color: #d3d3d3;
+                        color: black;
+                        border-radius: 6px;
+                        padding: 8px 16px;
+                    }
+                    QPushButton:disabled {
+                        color: #787878;
+                    }
+                """)
+
+    @staticmethod
+    def add_layer_to_map(iface:QgisInterface, layer, style=None):
+        layer_added = QgsProject.instance().addMapLayer(layer)
+        if style and layer_added: 
+            layer_added.loadNamedStyle(style)
+            iface.layerTreeView().refreshLayerSymbology(layer_added.id())

@@ -1,0 +1,880 @@
+{
+    "features": [
+        {
+            "properties": {
+                "code": "104",
+                "nom": "Mégantic"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "110",
+                "nom": "Saint-François"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "116",
+                "nom": "Sherbrooke"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "120",
+                "nom": "Orford"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "126",
+                "nom": "Johnson"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "132",
+                "nom": "Richmond"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "138",
+                "nom": "Drummond-Bois-Francs"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "144",
+                "nom": "Arthabaska"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "150",
+                "nom": "Nicolet-Bécancour"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "204",
+                "nom": "Brome-Missisquoi"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "206",
+                "nom": "Granby"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "210",
+                "nom": "Iberville"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "212",
+                "nom": "Saint-Jean"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "216",
+                "nom": "Huntingdon"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "218",
+                "nom": "Beauharnois"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "220",
+                "nom": "Soulanges"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "224",
+                "nom": "Vaudreuil"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "226",
+                "nom": "Châteauguay"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "230",
+                "nom": "Sanguinet"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "232",
+                "nom": "La Prairie"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "236",
+                "nom": "La Pinière"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "238",
+                "nom": "Chambly"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "240",
+                "nom": "Vachon"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "244",
+                "nom": "Laporte"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "246",
+                "nom": "Marie-Victorin"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "250",
+                "nom": "Taillon"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "252",
+                "nom": "Montarville"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "256",
+                "nom": "Verchères"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "258",
+                "nom": "Borduas"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "260",
+                "nom": "Saint-Hyacinthe"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "264",
+                "nom": "Richelieu"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "300",
+                "nom": "Verdun"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "304",
+                "nom": "Marguerite-Bourgeoys"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "306",
+                "nom": "Marquette"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "310",
+                "nom": "Jacques-Cartier"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "312",
+                "nom": "Nelligan"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "316",
+                "nom": "Robert-Baldwin"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "318",
+                "nom": "Saint-Laurent"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "320",
+                "nom": "D'Arcy-McGee"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "324",
+                "nom": "Notre-Dame-de-Grâce"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "326",
+                "nom": "Saint-Henri-Sainte-Anne"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "330",
+                "nom": "Sainte-Marie-Saint-Jacques"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "332",
+                "nom": "Westmount-Saint-Louis"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "336",
+                "nom": "Mont-Royal-Outremont"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "338",
+                "nom": "Acadie"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "340",
+                "nom": "Maurice-Richard"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "344",
+                "nom": "Laurier-Dorion"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "346",
+                "nom": "Gouin"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "350",
+                "nom": "Mercier"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "352",
+                "nom": "Hochelaga-Maisonneuve"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "356",
+                "nom": "Rosemont"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "358",
+                "nom": "Viau"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "360",
+                "nom": "Bourassa-Sauvé"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "364",
+                "nom": "Jeanne-Mance-Viger"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "366",
+                "nom": "Anjou-Louis-Riel"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "370",
+                "nom": "Camille-Laurin"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "380",
+                "nom": "Pointe-aux-Trembles"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "390",
+                "nom": "LaFontaine"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "454",
+                "nom": "Laval-des-Rapides"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "460",
+                "nom": "Chomedey"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "466",
+                "nom": "Fabre"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "470",
+                "nom": "Sainte-Rose"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "476",
+                "nom": "Vimont"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "482",
+                "nom": "Mille-Îles"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "502",
+                "nom": "Groulx"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "508",
+                "nom": "Deux-Montagnes"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "514",
+                "nom": "Mirabel"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "520",
+                "nom": "Argenteuil"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "526",
+                "nom": "Saint-Jérôme"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "530",
+                "nom": "Les Plaines"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "536",
+                "nom": "Blainville"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "542",
+                "nom": "Terrebonne"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "548",
+                "nom": "Masson"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "554",
+                "nom": "L'Assomption"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "560",
+                "nom": "Repentigny"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "566",
+                "nom": "Berthier"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "570",
+                "nom": "Joliette"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "576",
+                "nom": "Rousseau"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "582",
+                "nom": "Prévost"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "588",
+                "nom": "Bertrand"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "594",
+                "nom": "Labelle"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "602",
+                "nom": "Hull"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "608",
+                "nom": "Pontiac"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "614",
+                "nom": "Gatineau"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "620",
+                "nom": "Chapleau"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "626",
+                "nom": "Papineau"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "636",
+                "nom": "Rouyn-Noranda-Témiscamingue"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "642",
+                "nom": "Abitibi-Ouest"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "648",
+                "nom": "Abitibi-Est"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "660",
+                "nom": "Trois-Rivières"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "666",
+                "nom": "Maskinongé"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "670",
+                "nom": "Laviolette-Saint-Maurice"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "676",
+                "nom": "Champlain"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "702",
+                "nom": "Jean-Talon"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "708",
+                "nom": "Louis-Hébert"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "714",
+                "nom": "Portneuf"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "720",
+                "nom": "La Peltrie"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "726",
+                "nom": "Vanier-Les Rivières"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "730",
+                "nom": "Taschereau"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "736",
+                "nom": "Jean-Lesage"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "742",
+                "nom": "Montmorency"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "748",
+                "nom": "Charlesbourg"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "754",
+                "nom": "Chauveau"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "760",
+                "nom": "Charlevoix-Côte-de-Beaupré"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "802",
+                "nom": "Beauce-Sud"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "806",
+                "nom": "Beauce-Nord"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "810",
+                "nom": "Lotbinière-Frontenac"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "814",
+                "nom": "Chutes-de-la-Chaudière"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "818",
+                "nom": "Lévis"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "822",
+                "nom": "Bellechasse"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "826",
+                "nom": "Côte-du-Sud"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "834",
+                "nom": "Rivière-du-Loup-Témiscouata"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "838",
+                "nom": "Rimouski"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "842",
+                "nom": "Matane-Matapédia"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "850",
+                "nom": "Bonaventure"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "854",
+                "nom": "Gaspé"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "858",
+                "nom": "Îles-de-la-Madeleine"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "902",
+                "nom": "Duplessis"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "906",
+                "nom": "René-Lévesque"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "914",
+                "nom": "Dubuc"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "918",
+                "nom": "Chicoutimi"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "922",
+                "nom": "Jonquière"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "926",
+                "nom": "Lac-Saint-Jean"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "930",
+                "nom": "Roberval"
+            },
+            "type": "Feature"
+        },
+        {
+            "properties": {
+                "code": "938",
+                "nom": "Ungava"
+            },
+            "type": "Feature"
+        }
+    ],
+    "type": "FeatureCollection"
+}

@@ -6,14 +6,15 @@ from qgis.core import QgsGeometry
 
 # Librairie MTQ
 from .RTSS import RTSS
+from .Chainage import Chainage
 from .PointRTSS import PointRTSS
 
 class LineRTSS:
     """ Définition d'une ligne selon le référencement linéaire RTSS/chainage du MTQ """
 
-    __slots__ = ("points", "interpolate_on_rtss", "geom")
+    __slots__ = ("points", "interpolate_on_rtss", "geom", "_is_single_rtss")
     
-    def __init__ (self, points:list[PointRTSS]=[], interpolate_on_rtss=True):
+    def __init__ (self, points:list[PointRTSS]=[], interpolate_on_rtss:bool=True, set_single_rtss:bool=True):
         """
         Constructeur de l'objet LineRTSS
         Une ligne peut être sur plus d'un RTSS, mais un point devrait être doubler au changement de RTSS.
@@ -21,7 +22,9 @@ class LineRTSS:
         Args:
             - points (list): Liste d'objet PointRTSS
             - interpolate_on_rtss (bool): Interpoler la trace du RTSS entre les points
+            - set_single_rtss (bool): Indiquer si le LineRTSS peut accepter d'être sur de multiple RTSS
         """
+        self.set_single_rtss = set_single_rtss
         self.setPoints(points)
         self.setInterpolation(interpolate_on_rtss)
         self.setGeometry(None)
@@ -35,7 +38,23 @@ class LineRTSS:
             - rtss (RTSS/str): Le RTSS de la ligne
             - list_chainages (list): La liste des chainages de la ligne
         """
-        return cls([PointRTSS(rtss, chainage) for chainage in list_chainages])
+        return cls([PointRTSS(rtss, chainage) for chainage in list_chainages], set_single_rtss=True)
+
+    @classmethod
+    def fromListeValues(cls, list_rtss:list[RTSS], list_chainages:list[Chainage], list_offset:list[float]=[], set_single_rtss:bool=True):
+        """ 
+        Constructueur de l'objet LineRTSS à partir d'une liste de chainage et de RTSS
+
+        Args:
+            - list_rtss (list of RTSS): Le RTSS de la ligne
+            - list_chainages (list of Chainage): La liste des chainages de la ligne
+            - set_single_rtss (bool): Indiquer si le LineRTSS peut accepter d'être sur de multiple RTSS
+        """
+        
+        if len(list_rtss) != len(list_chainages): raise ValueError("La liste des RTSS et des Chainage doivent être de la même taille.") 
+        if list_offset == []: list_offset = [0 for i in range(len(list_rtss))]
+        elif len(list_chainages) != len(list_offset): raise ValueError("La liste des offsets doit être de la même taille que la liste des chainages et RTSS.")
+        return cls([PointRTSS(rtss, chainage, offset) for rtss, chainage, offset in zip(list_rtss, list_chainages, list_offset)], set_single_rtss=set_single_rtss)
             
     def __str__ (self): return str(self.points)
     
@@ -117,7 +136,7 @@ class LineRTSS:
 
     def hasOneRTSS(self):
         """ Permet de vérifier si la ligne est sur un seul RTSS """
-        return True
+        return self.nbr_rtss() == 1
 
     def isEmpty(self):
         """ Permet de retourner un indicateur de si la ligne est vide """
@@ -155,6 +174,13 @@ class LineRTSS:
     def reverse(self):
         """ Permet de renverser l'ordre des points de la ligne """
         self.points.reverse()
+
+    def nbr_rtss(self): 
+        if self.single_rtss: return 1
+        else: return len(self.listRTSS())
+
+    def nbr_point(self):
+        return len(self.points)
 
     def setEnd(self, point:PointRTSS):
         """
@@ -221,8 +247,8 @@ class LineRTSS:
             - points (list): Liste d'objet PointRTSS
         """
         # Vérifier que les points soient tous sur les mêmes RTSS
-        if len(set([pt.getRTSS() for pt in points])) > 1:
-            raise Exception("Les points doivent etre sur 1 seul RTSS")
+        if self.single_rtss:
+            if len(set([pt.getRTSS() for pt in points])) > 1: raise Exception("Les points doivent etre sur 1 seul RTSS")
         self.points = points
 
     def setStart(self, point:PointRTSS):
@@ -270,3 +296,21 @@ class LineRTSS:
             reverse (bool, optional): Inverser la direction. Defaults to False.
         """
         self.points = sorted(self.points, key=lambda p: p.getChainage(), reverse=reverse)
+
+    # ======================= Property =======================
+    @property
+    def single_rtss(self):
+        """ Permet de retourner si la ligne devrait être sur un seul RTSS. """
+        return self._is_single_rtss
+
+    # ======================= Setter =======================
+    @single_rtss.setter
+    def set_single_rtss(self, single_rtss:bool):
+        """
+        Permet de définir si la ligne devrait être sur un seul RTSS.
+
+        Args:
+            geom (any): Géométrie linéaire de l'élément d'inventaire
+        """
+        try: self._is_single_rtss = bool(single_rtss)
+        except: raise TypeError("L'indicateur de single RTSS doit être un bool.")

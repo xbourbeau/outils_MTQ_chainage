@@ -317,36 +317,6 @@ class PluginParametres(GestionParametre):
                 categorie=categorie_option,
                 setting_name="pos_marqueur_arrondi",
                 default_value=True),
-            # Paramètre: Nom de la couche de context
-            "context_layer": Parametre(
-                plugin_name=plugin_name,
-                categorie=categorie_layers,
-                setting_name="context_layer",
-                default_value=""),
-            # Paramètre: Nom du champ du numéro de route dans la couche de context
-            "field_context_route": Parametre(
-                plugin_name=plugin_name,
-                categorie=categorie_layers,
-                setting_name="field_context_route",
-                default_value=""),
-            # Paramètre: Nom du champ de valeur dans la couche de context
-            "field_context_value": Parametre(
-                plugin_name=plugin_name,
-                categorie=categorie_layers,
-                setting_name="field_context_value",
-                default_value=""),
-            # Paramètre: Distance des intervalle de point pour l'interpolation de la couche lors de l'analyse du réseau segmenté
-            "intervalle_interpolation": ParametreInt(
-                plugin_name=plugin_name,
-                categorie=categorie_option,
-                setting_name="intervalle_interpolation",
-                default_value=20),
-            # Paramètre: Distance maximal pour l'interpolation de la couche lors de l'analyse du réseau segmenté
-            "dist_interpolation": ParametreInt(
-                plugin_name=plugin_name,
-                categorie=categorie_option,
-                setting_name="dist_interpolation",
-                default_value=10),
             # Paramètre: Charger les expressions personaliser du plugin
             "load_custom_expressions": ParametreBool(
                 plugin_name=plugin_name,
@@ -377,12 +347,6 @@ class PluginParametres(GestionParametre):
                 categorie=categorie_config,
                 setting_name="expression_group_name",
                 default_value="Géocodage MTQ"),
-            # Paramètre: Chemin vers le répertoire des fichier ZIP des versions du plugin
-            "dossier_plugin_update": Parametre(
-                plugin_name=plugin_name,
-                categorie=categorie_config,
-                setting_name="dossier_plugin_update",
-                default_value=r"//sstao00-adm005/TridentAnalyst/Plugin_chainage_mtq/Plugin"),
             # Paramètre: La dernière valueur de la précision du offset dans la fenêtre de géometrie
             "last_edit_chainage_precision": ParametreInt(
                 plugin_name=plugin_name,
@@ -478,13 +442,6 @@ class PluginParametres(GestionParametre):
                 nom="Open SVN 360",
                 icon=self.setIcon("svn_360.png"),
                 setting_name="open_svn_360_is_visible",
-                visible_by_default=False),
-            
-            "Geocodage inverse": ParametreAction(
-                plugin_name=plugin_name,
-                nom="Geocodage inverse",
-                icon=self.setIcon("geocodage_inverse.png"),
-                setting_name="geocodage_inverse_is_visible",
                 visible_by_default=False),
 
             "Aide": ParametreAction(

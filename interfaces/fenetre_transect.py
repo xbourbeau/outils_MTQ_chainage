@@ -24,13 +24,13 @@
 
 import os
 from qgis.PyQt import QtWidgets, uic
-from qgis.core import QgsProcessingFeatureSourceDefinition
+from qgis.core import QgsApplication, QgsVectorLayer, QgsProject
+from qgis.gui import QgisInterface
 from qgis.PyQt.QtCore import pyqtSignal
-import processing
 
-from ..functions.addLayerToMap import addLayerToMap
-# Class pour la gestion des paramètre du plugin
+from ..tasks.TaskIntervalTransect import TaskIntervalTransect
 from ..modules.PluginParametres import PluginParametres
+from ..mtq.core import Geocodage, RTSS
 
 FORM_CLASS, _ = uic.loadUiType(os.path.join(os.path.dirname(__file__), 'fenetre_transect.ui'))
 
@@ -38,18 +38,27 @@ class fenetreTransect(QtWidgets.QDialog, FORM_CLASS):
 
     closing_window = pyqtSignal()
 
-    def __init__(self, canvas, parent=None):
+    def __init__(self, iface:QgisInterface, geocode:Geocodage, layer_rtss:QgsVectorLayer, parent=None):
         """Constructor."""
-        self.canvas = canvas
+        self.iface = iface
+        self.geocode = geocode
+        self.layer_rtss = layer_rtss
         super(fenetreTransect, self).__init__(parent)
         self.setupUi(self)
         
         self.params = PluginParametres()
         # Apppler la fonction lorsque l'interval est accepter par l'utilisateur
-        self.buttonBox.accepted.connect(self.execute)
+        self.btn_ok.clicked.connect(self.execute)
+        self.btn_ok.setDefault(True)
+        self.btn_cancel.clicked.connect(self.close)
         self.chk_inverser.stateChanged.connect(self.updateDirection)
         self.updateDirection(self.chk_inverser.isChecked())
-        
+
+        self.set_button_style(self.btn_ok, hover=True)
+        self.set_button_style(self.btn_cancel, hover=True)
+        self.set_groupbox_style(self.groupBox_2)
+        self.set_groupbox_style(self.groupBox)
+        self.set_groupbox_style(self.groupBox_4)
 
     def setInterfaceActive(self):
         if self.isVisible(): self.raise_()
@@ -67,25 +76,18 @@ class fenetreTransect(QtWidgets.QDialog, FORM_CLASS):
         else: self.lbl_direction.setText("Gauche <- Droite")
 
     def execute(self):
-        distance_droite = self.spx_dist_droite.value()
-        distance_gauche = self.spx_dist_gauche.value()
-        # L'interval défini dans la fenêtre par l'utilisateur
-        interval = self.spx_intervalle.value()
-        inverse = not self.chk_inverser.isChecked()
-        
-        # Définir les paramètres du script
-        params = {'INPUT_RTSS': QgsProcessingFeatureSourceDefinition(self.params.getValue("layer_rtss"), True),
-                'LONG': self.params.getValue("field_chainage_fin"),
-                'RTSS': self.params.getValue("field_num_rtss"),
-                'INPUT_INTERVAL': interval,
-                'INPUT_LINE_LENGTH_DROITE': distance_droite,
-                'INPUT_LINE_LENGTH_GAUCHE': distance_gauche,
-                'INVERSE':inverse,
-                'OUTPUT': f"memory:Transects"}
-        # Lancer le script "Générer des point de chaînage sur un RTSS"
-        result = processing.run("MTQ:generateTransect", params)
-        # La couche vectorielle (point) résultante du script 
-        addLayerToMap(self.canvas, result['OUTPUT'], style=self.params.getValue("layer_transect_style"))
+        field_rtss = self.params.getValue("field_num_rtss")
+
+        task = TaskIntervalTransect(
+            self.geocode,
+            selected_rtss=[RTSS(feat[field_rtss]) for feat in self.layer_rtss.selectedFeatures()],
+            interval_chainage=self.spx_intervalle.value(),
+            distance_droite=self.spx_dist_droite.value(),
+            distance_gauche=self.spx_dist_gauche.value(),
+            droite_vers_gauche=not self.chk_inverser.isChecked())
+        task.taskCompleted.connect(lambda: self.add_layer_to_map(self.iface, task.get_layer(), style=self.params.getValue("layer_transect_style")))
+        # Ajouter la tâche
+        QgsApplication.taskManager().addTask(task)
         self.close()
 
     def setPrecision(self):
@@ -97,3 +99,89 @@ class fenetreTransect(QtWidgets.QDialog, FORM_CLASS):
         self.spx_intervalle.setDecimals(precision)
         self.spx_intervalle.setSingleStep(single_step)
         self.spx_intervalle.setMinimum(minimum)
+
+    # ===========================================================
+    #                    Styles
+    # ===========================================================
+    def set_groupbox_style(self, groupbox):
+        groupbox.setStyleSheet("""
+            QGroupBox {
+                background-color: white;
+                border: 1px solid #B0B0B0;
+                border-radius: 5px;
+                margin-top: 12px;
+                padding: 4px;
+            }
+
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                subcontrol-position: top left;
+                background-color: #4682b4;
+                color: white;
+                padding: 4px 6px;
+                border-radius: 3px;
+                left: 10px;
+            }
+            /* GroupBox cochable */
+            QGroupBox:checkable::indicator {
+                width: 14px;
+                height: 14px;
+            }
+
+            QGroupBox:checkable::title {
+                padding-left: 6px;
+            }
+
+            /* GroupBox désactivé */
+            QGroupBox:disabled {
+                background-color: #F5F5F5;
+                border-color: #D0D0D0;
+            }
+
+            QGroupBox::title:disabled {
+                background-color: #A0A0A0;
+                color: #EEEEEE;
+            }
+        """)
+    
+    def set_button_style(self, button, hover=False):
+        if button.isChecked():
+            button.setStyleSheet("""
+                QPushButton {
+                    background-color: #4682b4;
+                    color: white;
+                    border-radius: 6px;
+                    padding: 8px 16px;
+                }
+            """)
+        else:
+            if hover: button.setStyleSheet("""
+                    QPushButton {
+                        background-color: #d3d3d3;
+                        color: black;
+                        border-radius: 6px;
+                        padding: 8px 16px;
+                    }
+                    QPushButton:hover {
+                        background-color: #4682b4;
+                        color: white;
+                    }
+                """)
+            else: button.setStyleSheet("""
+                    QPushButton {
+                        background-color: #d3d3d3;
+                        color: black;
+                        border-radius: 6px;
+                        padding: 8px 16px;
+                    }
+                    QPushButton:disabled {
+                        color: #787878;
+                    }
+                """)
+    
+    @staticmethod
+    def add_layer_to_map(iface:QgisInterface, layer, style=None):
+        layer_added = QgsProject.instance().addMapLayer(layer)
+        if style and layer_added: 
+            layer_added.loadNamedStyle(style)
+            iface.layerTreeView().refreshLayerSymbology(layer_added.id())

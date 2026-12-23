@@ -1,1 +1,1 @@
-__all__ = ["SearchEngine", "iCherche", "terrapi", "sigo_applicatif"]
+__all__ = ["SearchEngine", "iCherche", "terrapi", "sigo_applicatif", "SearchWFS", "sigo_layers"]

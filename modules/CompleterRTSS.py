@@ -1,5 +1,5 @@
 
-from qgis.PyQt.QtCore import QStringListModel
+from qgis.PyQt.QtCore import QStringListModel, Qt
 from qgis.PyQt.QtWidgets import QCompleter
 
 from ..mtq.core import Geocodage
@@ -14,8 +14,8 @@ class CompleterRTSS(QCompleter):
         self.geocode = geocode
         # Indicateur que les RTSS devraient être formaté
         self.formater_rtss = formater_rtss
-        self.setCompletionMode(QCompleter.PopupCompletion)
-        self.setCaseSensitivity(False)
+        self.setCompletionMode(QCompleter.CompletionMode.PopupCompletion)
+        self.setCaseSensitivity(Qt.CaseSensitivity.CaseInsensitive)
         self.setMaxVisibleItems(5)
 
         self.model = QStringListModel()

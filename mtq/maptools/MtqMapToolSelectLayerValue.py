@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 from qgis.core import QgsApplication, QgsMapLayer
 from qgis.gui import QgsMapToolIdentifyFeature, QgsMapCanvas, QgsMapTool
-from PyQt5.QtCore import pyqtSignal
+from qgis.PyQt.QtCore import pyqtSignal
 from qgis.PyQt.QtWidgets import QMenu
 
 class MtqMapToolSelectLayerValue(QgsMapToolIdentifyFeature):

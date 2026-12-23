@@ -10,14 +10,5 @@ def interpolateOffsetOnLine(dist, longeur, offset_d, offset_f):
         - offset_d (real): Le offset de début de la ligne
         - offset_f (real): Le offset de fin de la ligne
     """
-
-    # Calculate the slope of the line
-    slope = (offset_f - offset_d) / (longeur)
-
-    # Calculate the Y value using linear interpolation
-    y_value = offset_d + slope * (dist)
-    return y_value
-    # Différence du offset
-    offset_diff = offset_f - offset_d
-    # Retourner le offset de la ligne à la position du chainage
-    return ((dist * offset_diff)/longeur) + offset_d
+    # Calculer la pente using linear interpolation
+    return offset_d + ((offset_f - offset_d) * dist / longeur)

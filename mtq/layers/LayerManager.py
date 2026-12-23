@@ -1,15 +1,16 @@
 # -*- coding: utf-8 -*-
 import pandas as pd
 import os
-from typing import Union, Dict
-from qgis.core import QgsProject, QgsApplication, QgsVectorLayer, QgsVectorLayerUtils
+from typing import List, Union, Dict
+from qgis.core import QgsProject, QgsApplication, QgsRasterLayer, QgsVectorLayer, QgsVectorLayerUtils
 from qgis.gui import QgisInterface
 
 # Module MTQ imports
 from ..region.Province import Province
-from ..param import DEFAULT_LAYER_REFERENCE, DEFAULT_AUTHID, C_PROV, C_SOURCE
+from ..param import DEFAULT_LAYER_REFERENCE, DEFAULT_AUTHID, C_PROV, C_SOURCE, C_GROUPS, C_HAS_WMS, C_SKIP_AUTH
 from ..utils import Utilitaire
 from ..search.SearchEngine import SearchEngine
+from ..search.sigo_layers import sigo_layers
 from ..system.SIGO import SIGO
 
 # Layers imports
@@ -18,22 +19,33 @@ from .LayerMTQ import LayerMTQ
 from .GeopackageLayerMTQ import GeopackageLayerMTQ
 from .WFSLayerMTQ import WFSLayerMTQ
 from .WMSLayerMTQ import WMSLayerMTQ
+from .WMTSLayerMTQ import WMTSLayerMTQ
 
 class LayerManager:
     """ Objet qui permet de gérer des couches qui sont souvent utilisées. """
     
-    def __init__(self, iface=None, layer_reference=None, authid=None, code_dt=None, code_cs=None):
+    def __init__(self, iface:QgisInterface=None, layer_reference=None, authid=None, code_dt=None, code_cs=None):
         """
         Args:
             - iface: iface de QGIS
-            - code_dt (int): Le code de la DT par défaut pour les filtres de couche
-            - code_cs (int): Le code du CS par défaut pour les filtres de couche
+            - code_dt (list, int): Une list de code de DT par défaut pour les filtres de couche
+            - code_cs (list, int): Une list de code de CS par défaut pour les filtres de couche
         """
-        self.iface = iface
+        self.iface:QgisInterface = iface
         # Définir l'engin de recherche de couche
         self.search_engine = SearchEngine()
+        # Définir l'objet de recherche des couches de SIGO
+        self.search_sigo = sigo_layers()
         # DataFrame (vide) contenant tous les informations des couches
-        self.layers:Dict[str,Union[LayerMTQ, WFSLayerMTQ, GeopackageLayerMTQ]] = {}
+        self.layers:Dict[str, Union[LayerMTQ, WFSLayerMTQ, WMSLayerMTQ, GeopackageLayerMTQ, WMTSLayerMTQ]] = {}
+        # Définir le dictionnaire des groupes de couches
+        self.groups:Dict[str, List[str]] = {"Aucun": []}
+        # Définir la liste des couches qui ne sont pas recherchables
+        self.unseachable_layers:List[str] = []
+
+        # Définir un dictionnaire pour faire le lien entre les couches WFS et leur équivalent WMS
+        self.wms_layers_equivalent:Dict[str, WMSLayerMTQ] = {}
+
         if not layer_reference is None: self.loadData(layer_reference)
         # Authentifiaction ID à utiliser pour les connextions aux services web
         self.setAuthId(authid)
@@ -94,16 +106,43 @@ class LayerManager:
                 else: layer = LayerMTQ.fromPDSerie(layer_name, layer_info)
             # Vérifier si le provider est WFS
             elif layer_info[C_PROV] == "wfs": layer = WFSLayerMTQ.fromPDSerie(layer_name, layer_info)
+            # Vérifier si le provider est WMS
+            elif layer_info[C_PROV] == "wms": layer = WMSLayerMTQ.fromPDSerie(layer_name, layer_info)
+            # Vérifier si le provider est WMTS
+            elif layer_info[C_PROV] == "wmts": layer = WMTSLayerMTQ.fromPDSerie(layer_name, layer_info)
             # Sinon ne pas ajouter la couche
             else: return None
+
+            # Vérifier s'il y a un indicateur pour skip l'authentification de la couche
+            update_skip_auth = bool(layer_info.get(C_SKIP_AUTH, False)) is True
+
+            if bool(layer_info.get(C_HAS_WMS, False)) is True and layer_info[C_PROV] == "wfs":
+                # Créer une couche WMS équivalente à la couche WFS
+                layer_wms = WMSLayerMTQ.fromWFSLayer(layer)
+                if update_skip_auth: layer_wms._need_authentification = False
+                # Ajouter la couche WMS au dictionnaire des couches WMS équivalentes
+                self.wms_layers_equivalent[layer_name] = layer_wms
+
+            if update_skip_auth: layer._need_authentification = False
             # Ajouter la couche au dictionnaire des couches
             self.layers[layer_name] = layer
+
+            # Ajouter la couche au groupe de couche si spécifié
+            if layer_info.get(C_GROUPS, "") != "":
+                for group in layer_info[C_GROUPS].split(";"):
+                    group = group.strip()
+                    if self.groups.get(group, None) is None: self.groups[group] = []
+                    self.groups[group].append(layer_name)
+            else: self.groups["Aucun"].append(layer_name)
+
+            # Ajouter la couche au groupe non recherchable
+            if not layer.isRecherchable(): self.unseachable_layers.append(layer_name)
 
         # Informer l'utilisateur de l'erreur
         except Exception as e:
             if self.iface: Utilitaire.criticalMessage(self.iface, str(e), subject=f"Erreur sur la couche ({layer_name})")
 
-    def addLayerToMap(self, layer_name, use_dt=True, use_cs=False, use_style=True, **kwargs):
+    def addLayerToMap(self, layer_name, use_dt=True, use_cs=False, use_style=True, load_in_background=False, as_wms=False, online=False, **kwargs):
         """
         Méthode qui permet d'ajouter une couche au projet à partir d'un QgsTask.
 
@@ -111,43 +150,49 @@ class LayerManager:
             - task_load_layer (QgsTask): La tache avec la couche charger 
             - layer_info (dict): Les infos de la couche
             - use_style (bool/str): Le style de la couche a ajouter 
+            - as_wms (bool): Ajouter la couche en utilisant la couche WMS équivalente si elle existe
+            - online (bool): Rechercher la couche en ligne si elle existe
         """
-        layer = self.get(layer_name)
+        # Définir la couche à ajouter
+        if online: layer = self.get_layer_online(layer_name)
+        elif as_wms and self.layerHasWMS(layer_name): layer = self.get_as_wms(layer_name)
+        else: layer = self.get(layer_name)
+        # Assurer que la couche est valide
         if layer is None: return None
-        dt = self.getDT(use_dt) if use_dt else None
-        cs = self.getCS(use_cs, dt) if use_cs else None
-        layer.show(self.iface, use_style=use_style, authid=self.authid, dt=dt, cs=cs, **kwargs)
+        # Définir les paramètres de filtre de territoire
+        dt, cs = self.use_filter_territoire(use_dt, use_cs)
+        # Ajouter la couche au projet
+        layer.show(self.iface, use_style=use_style, authid=self.authid, dt=dt, cs=cs, load_in_background=load_in_background, **kwargs)
 
-    def addLayersToMap(self, layer_names:list[str], use_dt=True, use_cs=False, use_style=True, **kwargs):
+    def addLayersToMap(self, layer_names:list[str], use_dt=True, use_cs=False, use_style=True, as_wms=False, **kwargs):
         """
         Méthode qui permet d'ajouter une couche au projet à partir d'un QgsTask.
 
         Args: 
             - task_load_layer (QgsTask): La tache avec la couche charger 
             - layer_info (dict): Les infos de la couche
-            - use_style (bool/str): Le style de la couche a ajouter 
+            - use_style (bool/str): Le style de la couche a ajouter
+            - as_wms (bool): Ajouter la couche en utilisant la couche WMS équivalente si elle existe
         """
-        dt = self.getDT(use_dt) if use_dt else None
-        cs = self.getCS(use_cs, dt) if use_cs else None
-        layers, styles = {}, {}
+        styles = {}
         for layer_name in layer_names:
-            layer = self.get(layer_name)
+            if as_wms and self.layerHasWMS(layer_name): layer = self.get_as_wms(layer_name)
+            else: layer = self.get(layer_name)
             if layer is None: continue
-            layers[layer_name] = layer
             if use_style is True: styles[layer_name] = layer.getStyle(use_style)
         
-        def addLayersToMapFromTask(self, task:LoadLayers, styles={}):
+        def addLayersToMapFromTask(task:LoadLayers, styles={}, iface=None):
             for name, layer, in task.getLayers().items():
                 # Ajouter la couche au projet
                 map_layer = QgsProject.instance().addMapLayer(layer)
-                
                 # Définir un style si spécifié
-                if name in styles: map_layer.loadNamedStyle(styles[name])
-                if self.iface: self.iface.layerTreeView().refreshLayerSymbology(map_layer.id())
+                if styles.get(name, None) is not None:
+                    map_layer.loadNamedStyle(styles[name])
+                    if iface: iface.layerTreeView().refreshLayerSymbology(map_layer.id())
         
-        task_load_layer = LoadLayers(layers, authid=self.authid, dt=dt, cs=cs, **kwargs)
+        task_load_layer = self.getLayersTask(layer_names, use_dt=use_dt, use_cs=use_cs, as_wms=as_wms, **kwargs)
         # Ajouter la tâche
-        task_load_layer.taskCompleted.connect(lambda: addLayersToMapFromTask(self, task_load_layer, styles))
+        task_load_layer.taskCompleted.connect(lambda: addLayersToMapFromTask(task_load_layer, styles, self.iface))
         QgsApplication.taskManager().addTask(task_load_layer)
 
     def clear(self):
@@ -160,6 +205,24 @@ class LayerManager:
         """ Methode to export all layers info to a CSV """
         self.layers.to_csv(csv, index=True)
     
+    @staticmethod
+    def format_list_territoire(list_territoire:list, as_list=False):
+        """
+        Permet de formater une liste de territoire.
+        Si la liste contient un seul élément, retourner seulement cet élément.
+        Si la liste est vide, retourner None.
+
+        Args:
+            list_territoire (list): Liste de territoire à formater
+            as_list (bool, optional): Toujours retourner sous forme de liste. Defaults to False.
+
+        Returns: List, un seul élément de la liste ou None selon le nombre d'élément dans la liste et l'indicateur "as_list"
+        """
+        if not as_list:
+            if len(list_territoire) == 1: return list_territoire[0]
+            elif list_territoire == []: return None
+        return list_territoire
+
     def get(self, layer_name):
         """
         Permet de retourner l'objet LayerMTQ de la couche
@@ -167,7 +230,25 @@ class LayerManager:
         """
         return self.layers.get(layer_name, None)
     
-    def getFromLayer(self, layer:QgsVectorLayer, use_name=False, use_source=True):
+    def get_layer_online(self, layer_name):
+        """
+        Permet de retourner l'objet LayerMTQ de la couche à partir de SIGO Applicatif
+
+        Args:
+            layer_name (str): Le nom de la couche à rechercher dans SIGO Applicatif
+        """
+        search_result = self.search_sigo.search(layer_name, limit=1)
+        if search_result['items']: return WMSLayerMTQ.fromSIGO(search_result['items'][0])
+        else: return None
+
+    def get_as_wms(self, layer_name):
+        """
+        Permet de retourner l'objet WMSLayerMTQ de la couche
+        Retourne None si aucune couche n'est trouvé ou si la couche n'a pas de WMS équivalent
+        """
+        return self.wms_layers_equivalent.get(layer_name, None)
+    
+    def getFromLayer(self, layer:Union[QgsVectorLayer, QgsRasterLayer], use_name=False, use_source=True):
         """
         Permet de retourner la couche MTQ à partir d'une couche QgsVectorLayer
 
@@ -185,57 +266,96 @@ class LayerManager:
                 if layer_mtq.dataProvider() == 'ogr':
                     # Retourner la couche si les sources OGR sont indentique
                     if layer_mtq.hasSameSource(layer.source()): return layer_mtq
-                elif layer_mtq.dataProvider() == 'wfs':
-                    # Vérifier si le nom de la source WFS et le lien vers le WFS sont indentique 
+                elif layer_mtq.dataProvider() in ('wfs', 'wms'):
+                    # Vérifier si le nom de la source WFS ou WMS et le lien vers le service sont indentiques
                     if layer_mtq.hasSameSource(layer.dataProvider().uri()): return layer_mtq
         return None
 
-    def getCS(self, value=None, use_dt=None):
-        if use_dt is True: use_dt = self.getDT()
-        if value is True: return self.cs
-        else: return self.quebec.getCS(value, dt=use_dt)
-          
-    def getDataProvider(self, layer_name):
-        layer = self.get(layer_name)
+    def get_default_cs(self, as_list=False):
+        """
+        Permet de retourner les CS par défaut du LayerManager.
+
+        Args:
+            as_list (bool, optional): Toujours retourner sous forme de liste. Defaults to False.
+        """
+        return self.format_list_territoire(self.cs, as_list=as_list)
+
+    def getCS(self, value=None, use_dt=None, as_list=False):
+        if use_dt is True: use_dt = self.getDT(value=True, as_list=True)
+        elif not isinstance(use_dt, list): use_dt = [use_dt]
+        if value is True: return self.get_default_cs(as_list=as_list)
+        else: 
+            if not isinstance(value, list): value = [value]
+            cs = []
+            for v in value:
+                if v is None and use_dt == [None]: continue
+                cs.extend([self.quebec.getCS(v, dt=dt) for dt in use_dt if self.quebec.getCS(v, dt=dt) is not None])
+            
+            return self.format_list_territoire(cs, as_list=as_list)
+
+    def getDataProvider(self, layer_name:Union[str, LayerMTQ]):
+        if isinstance(layer_name, LayerMTQ): layer = layer_name
+        else: layer = self.get(layer_name)
+
         if layer is None: return None
         return layer.dataProvider()
 
-    def getDataSource(self, layer_name, epsg=None, **kwargs):
+    def getDataSource(self, layer_name:Union[str, LayerMTQ], epsg=None, **kwargs):
         """ Permet de retourner le text du dataSource d'une couche """
-        layer = self.get(layer_name)
+        if isinstance(layer_name, LayerMTQ): layer = layer_name
+        else: layer = self.get(layer_name)
         if layer is None: return None
         return layer.dataSource(authid=self.authid, epsg=epsg, **kwargs)
 
-    def getDefaultStyle(self, layer_name):
-        layer = self.get(layer_name)
+    def getDefaultStyle(self, layer_name:Union[str, LayerMTQ]):
+        if isinstance(layer_name, LayerMTQ): layer = layer_name
+        else: layer = self.get(layer_name)
+
         if layer is None: return None
         return layer.defaultStyle()
 
-    def getDT(self, value=None):
-        if value is True: return self.dt
-        else: return self.quebec.getDT(value)
+    def get_default_dt(self, as_list=False):
+        """
+        Permet de retourner les DT par défaut du LayerManager.
 
-    def getExtention(self, layer_name):
+        Args:
+            as_list (bool, optional): Toujours retourner sous forme de liste. Defaults to False.
+        """
+        return self.format_list_territoire(self.dt, as_list=as_list)
+
+    def getDT(self, value=None, as_list=False):
+        if value is True: return self.get_default_dt(as_list=as_list)
+        else: 
+            if not isinstance(value, list): value = [value]
+            list_dt = [self.quebec.getDT(v) for v in value]
+            return self.format_list_territoire(list_dt, as_list=as_list)
+
+    def getExtention(self, layer_name:Union[str, LayerMTQ]):
         """ Permet de retourner l'extention d'une couche """
-        layer = self.get(layer_name)
+        if isinstance(layer_name, LayerMTQ): layer = layer_name
+        else: layer = self.get(layer_name)
+        
         if layer is None: return None
         return layer.fileExtention()
     
-    def getDescription(self, layer_name):
+    def getDescription(self, layer_name:Union[str, LayerMTQ]):
         """ Permet de retourner la description d'une couche """
-        layer = self.get(layer_name)
+        if isinstance(layer_name, LayerMTQ): layer = layer_name
+        else: layer = self.get(layer_name)
         if layer is None: return None
         return layer.getDescription()
 
-    def getDisplayName(self, layer_name):
+    def getDisplayName(self, layer_name:Union[str, LayerMTQ]):
         """
         Permet de retourner l'alias d'une couche ou directement
         son nom si aucun alias est spécifié.
         """
-        layer = self.get(layer_name)
+        if isinstance(layer_name, LayerMTQ): layer = layer_name
+        else: layer = self.get(layer_name)
+
         if layer is None: return None
         if layer.name(): return layer.name()
-        else: return layer_name
+        else: return str(layer_name)
 
     def getLayer(self, layer_name, use_dt=True, use_cs=False, **kwargs):
         """ 
@@ -253,12 +373,12 @@ class LayerManager:
         """
         layer = self.get(layer_name)
         if layer is None: return None
-        dt = self.getDT(use_dt) if use_dt else None
-        cs = self.getCS(use_cs, dt) if use_cs else None
+        # Définir les paramètres de filtre de territoire
+        dt, cs = self.use_filter_territoire(use_dt, use_cs)
         # Définir la source de la couche
         return layer.asVectorLayer(authid=self.authid, dt=dt, cs=cs, **kwargs)
 
-    def getLayersTask(self, layers_names, use_dt=True, use_cs=False, **kwargs):
+    def getLayersTask(self, layers_names, use_dt=True, use_cs=False, as_wms=False, **kwargs):
         """
         Méthode qui permet créer une QgsTask pour charger plusieurs couches
         
@@ -270,43 +390,56 @@ class LayerManager:
             - use_dt (bool/int): La DT à filtrer True = la DT par défault
             - use_cs (bool/int): Le CS à filtrer True = le CS par défault
             - epsg (int): Code EPSG d'une projection utiliser si disponible
+            - as_wms (bool): Utiliser la couche WMS équivalente si elle existe
         """
         layers = {}
         for name in layers_names:
-            layer = self.get(name)
+            # Définir la couche à ajouter
+            if as_wms and self.layerHasWMS(name): layer = self.get_as_wms(name)
+            else: layer = self.get(name)
+            # Skip si la couche n'a pas été trouvé dans le manager
             if layer is None: continue
-
-            dt = self.getDT(use_dt) if use_dt else None
-            cs = self.getCS(use_cs, dt) if use_cs else None
+            # Définir les paramètres de filtre de territoire
+            dt, cs = self.use_filter_territoire(use_dt, use_cs)
             # Définir la source de la couche
             data_source = layer.dataSource(authid=self.authid, dt=dt, cs=cs, **kwargs)
             layers[name] = {"data_source": data_source, "provider": layer.dataProvider()}
         # Retourner la Task 
         return LoadLayers(layers)
 
-    def getLayerIdField(self, layer_name):
+    def getLayerIdField(self, layer_name:Union[str, LayerMTQ]):
         """ Méthode qui permet de retourner le nom du champs de l'identifiant de la couche"""
-        try: return self.get(layer_name).key_field_name
+        try: 
+            if isinstance(layer_name, LayerMTQ): return layer_name.key_field_name
+            else: return self.get(layer_name).key_field_name
         except: return None
         
-    def getLayerDTField(self, layer_name):
+    def getLayerDTField(self, layer_name:Union[str, LayerMTQ]):
         """ Méthode qui permet de retourner le nom du champs contenant la DT dans la couche """
-        try: return self.get(layer_name).dt_field_name
+        try: 
+            if isinstance(layer_name, LayerMTQ): return layer_name.dt_field_name
+            else: return self.get(layer_name).dt_field_name
         except: return None
-        
-    def getLayerCSField(self, layer_name):
+
+    def getLayerCSField(self, layer_name:Union[str, LayerMTQ]):
         """ Méthode qui permet de retourner le nom du champs contenant le CS dans la couche """
-        try: return self.get(layer_name).cs_field_name
+        try: 
+            if isinstance(layer_name, LayerMTQ): return layer_name.cs_field_name
+            else: return self.get(layer_name).cs_field_name
         except: return None
-    
-    def getLayerRequests(self, layer_name):
+
+    def getLayerRequests(self, layer_name:Union[str, LayerMTQ]):
         """ Méthode qui retourn la liste des noms de requête """
-        try: return list(self.get(layer_name).requests().keys())
+        try: 
+            if isinstance(layer_name, LayerMTQ): return list(layer_name.requests().keys())
+            else: return list(self.get(layer_name).requests().keys())
         except: return None
-    
-    def getLayerStyles(self, layer_name):
+
+    def getLayerStyles(self, layer_name:Union[str, LayerMTQ]):
         """ Méthode qui retourn la liste des noms de requête """
-        try: return list(self.get(layer_name).styles().keys())
+        try: 
+            if isinstance(layer_name, LayerMTQ): return list(layer_name.styles().keys())
+            else: return list(self.get(layer_name).styles().keys())
         except: return None
         
     def getLayerInProject(self, layer_name, use_name=True, use_source=True):
@@ -332,17 +465,19 @@ class LayerManager:
             # Vérifier s'il faut vérifier par source et si le type de couche sont indentique
             elif use_source and layer.dataProvider() == data.name().lower():
                 if layer.dataProvider() == 'ogr':
-                    # Retirer la couche du projet si les sources OGR sont indentique
-                    if layer.source() == data.dataSourceUri().split('|')[0]: map_layers_list.append(map_layer)
-                elif layer.dataProvider() == 'wfs':
-                    # Vérifier si le nom de la source WFS et le lien vers le WFS sont indentique 
-                    if layer.typename() == data.uri().param("typename"): map_layers_list.append(map_layer)
+                    # Vérifier si la source est identique 
+                    if layer.hasSameSource(data.dataSourceUri()): map_layers_list.append(map_layer)
+                elif layer.dataProvider() in ('wfs', 'wms', 'wmts'):
+                    # Vérifier si le nom de la source WFS ou WMS et le lien vers le service sont indentiques
+                    if layer.hasSameSource(data.uri()): map_layers_list.append(map_layer)
         return map_layers_list
     
-    def getTags(self, layer_name):
+    def getTags(self, layer_name:Union[str, LayerMTQ]):
         """ Méthodes qui permet de retourner la liste des tags de la couche """
-        if layer_name in self.layers: return self.layers[layer_name].tags()
-        else: return []
+        try: 
+            if isinstance(layer_name, LayerMTQ): return list(layer_name.tags())
+            else: return self.get(layer_name).tags()
+        except: return []
     
     def getTerritoire(self, use_dt=True):
         """
@@ -351,13 +486,32 @@ class LayerManager:
         Args:
             - use_dt (bool): Retourner seulement la DT
         """
-        if use_dt and self.hasDT(): return self.dt
+        if use_dt and self.hasDT(): return self.getDT(True)
         else: return self.quebec
+
+    def getCapabilities(self, layer:Union[str, WMSLayerMTQ, WFSLayerMTQ]):
+        try: 
+            # Recherche le nom de la couche dans le LayerMananger
+            if not isinstance(layer, LayerMTQ): layer = self.get(layer)
+            # Retourner le url du getCapabilities si la couche est un WMS ou un WFS
+            if isinstance(layer, WMSLayerMTQ) or isinstance(layer, WFSLayerMTQ): return layer.getCapabilities()
+            else: return None
+        except: return None
+
+    def possible_crs(self, layer:Union[str, WMSLayerMTQ, WFSLayerMTQ]):
+        try: 
+            # Recherche le nom de la couche dans le LayerMananger
+            if not isinstance(layer, LayerMTQ): layer = self.get(layer)
+            # Retourner le url du getCapabilities si la couche est un WMS ou un WFS
+            if isinstance(layer, WMSLayerMTQ) or isinstance(layer, WFSLayerMTQ):
+                return self.search_sigo.possible_layer_crs(layer.getCapabilities(), layer.typename())
+            else: return None
+        except: return None
     
-    def hasCS(self): return self.cs is not None
+    def hasCS(self): return self.cs != []
     
-    def hasDT(self): return self.dt is not None
-    
+    def hasDT(self): return self.dt != []
+
     def isLayerInProject(self, layer_name, use_name=True, use_source=False):
         """
         Méthode qui permet de vérifier si une couche est dans le projet.
@@ -393,22 +547,45 @@ class LayerManager:
                     if layer_mtq.hasSameSource(layer.dataProvider().uri()): return True
         return False
 
-    def getLayers(self):
-        return self.layers.values()
+    def is_wms_queryable(self, layer:Union[str, WMSLayerMTQ]):
+        try: 
+            # Recherche le nom de la couche dans le LayerMananger
+            if not isinstance(layer, LayerMTQ): layer = self.get(layer)
+            if isinstance(layer, WFSLayerMTQ): layer = self.get_as_wms(layer.id())
+            if isinstance(layer, WMSLayerMTQ): 
+                return self.search_sigo.is_layer_queryable(layer.getCapabilities(), layer.typename())
+            return False
+        except: return False
 
-    def layerType(self, layer_name):
+    def getLayers(self, group=None):
+        # Retourner toutes les couches si aucun groupe n'est spécifié
+        if group is None: return self.layers.values()
+        # Retourner les couches qui sont dans le groupe spécifié
+        return [layer for name, layer in self.layers.items() if name in self.groups.get(group, [])]
+
+    def groupsNames(self):
+        """ Permet de retourner la liste des noms de groupes de couches """
+        return list(self.groups.keys())
+
+    def layerHasWMS(self, layer_name):
+        """ Permet de vérifier si une couche WFS a une couche WMS équivalente """
+        return layer_name in self.wms_layers_equivalent
+
+    def layerType(self, layer_name:Union[str, LayerMTQ]):
         """
         Permet de retourner le type de la couche.
-        Ex: ogr, wfs, gpkg
+        Ex: ogr, wfs, wms, gpkg
 
         Args:
             - layer_name (str): Nom de la couche dans l'index
         """
-        layer = self.get(layer_name)
-        if isinstance(layer, GeopackageLayerMTQ): return "gpkg"
-        if isinstance(layer, WFSLayerMTQ): return "wfs"
-        if isinstance(layer, WMSLayerMTQ): return "wms"
-        if isinstance(layer, LayerMTQ): return "ogr"
+        if isinstance(layer_name, str): layer_name = self.get(layer_name)
+
+        if isinstance(layer_name, GeopackageLayerMTQ): return "gpkg"
+        if isinstance(layer_name, WFSLayerMTQ): return "wfs"
+        if isinstance(layer_name, WMSLayerMTQ): return "wms"
+        if isinstance(layer_name, WMTSLayerMTQ): return "wmts"
+        if isinstance(layer_name, LayerMTQ): return "ogr"
         return None
 
     def loadData(self, file):
@@ -448,17 +625,18 @@ class LayerManager:
         """ Methode to load all layers info in a Pandas DataFrame from Excel"""
         self.loadData(excel_file)
     
-    def openGeocatalogue(self, layer_name):
+    def openGeocatalogue(self, layer_name:Union[str, LayerMTQ]):
         """
         Permet d'ouvrir la fiche vers le géocatalogue.
 
         Args:
             - layer_name (str): Nom de la couche dans l'index
         """
-        layer = self.get(layer_name)
+        if isinstance(layer_name, LayerMTQ): layer = layer_name
+        else: layer = self.get(layer_name)
         if layer is None: return None
-        if layer.lienGeocatalogue() != "":
-            os.startfile(layer.lienGeocatalogue())
+        # Ouvrir le lien vers le géocatalogue si disponible
+        if layer.lienGeocatalogue() != "": os.startfile(layer.lienGeocatalogue())
 
     def openLayersInSIGO(self, layers_name:list[str], use_map=False):
         """
@@ -469,17 +647,17 @@ class LayerManager:
             use_map (bool): utiliser la carte pour la vue
         """
         # Liste des couches à ajouter à SIGO
-        layers_wfs = []
+        layers_web = []
         # Parcourir les noms de couches
         for layer_name in layers_name:
             layer = self.get(layer_name)
             if layer is None: continue
-            if layer.dataProvider().lower() != "wfs": continue
+            if layer.dataProvider().lower() not in ["wfs", "wms"]: continue
             # Ajouter la couche à SIGO
-            layers_wfs.append(layer)
+            layers_web.append(layer)
         # Ouvrir SIGO
-        if use_map: SIGO().openFromLayers(layers=layers_wfs, iface=self.iface)
-        else: SIGO().openFromLayers(layers=layers_wfs)
+        if use_map: SIGO().openFromLayers(layers=layers_web, iface=self.iface)
+        else: SIGO().openFromLayers(layers=layers_web)
 
     def removeLayerFromProject(self, layer_name, use_name=True, use_source=False):
         """ Méthode qui permet de retirer une couche, qui se trouve dans un QgsProject """
@@ -501,17 +679,60 @@ class LayerManager:
         # Retourner le résultat de la recherche
         return self.search_engine.search(recherche, limit=limit)
 
+    def searchLayersOnline(self, recherche, limit=5):
+        """
+        Méthode qui permet de chercher les couches dans Sigo Applicatif selon un text de recherche.
+
+        Args:
+            recherche (str, optional): Texte de recherche. Defaults to "".
+            limit (int, optional): Nombre maximum de résultats. Defaults to 5.
+        """
+        search_result = self.search_sigo.search(recherche, limit=limit)
+        return [WMSLayerMTQ.fromSIGO(layer) for layer in search_result['items']]
+
     def setAuthId(self, authid):
         """ Méthode qui permet de définir le authentification id à utiliser """
         self.authid = authid
     
-    def setCS(self, code_cs):
+    def setCS(self, code_cs:Union[list[int], int]):
         """ Méthode qui permet de définir un CS par défault """
-        self.cs = self.quebec.getCS(code_cs, self.dt)
-                
-    def setDT(self, code_dt):
+        if code_cs is None: self.cs = []
+        if not isinstance(code_cs, list): code_cs = [code_cs]
+        if self.hasDT():
+            self.cs = []
+            for dt in self.getDT(True, as_list=True):
+                cs = [self.quebec.getCS(code, dt=dt) for code in code_cs if self.quebec.getCS(code, dt=dt) is not None]
+                self.cs.extend(cs)
+        else: self.cs = [self.quebec.getCS(code) for code in code_cs if self.quebec.getCS(code) is not None]
+
+    def setDT(self, code_dt:Union[list[int], int]):
         """ Méthode qui permet de définir une DT par défault """
-        self.dt = self.quebec.getDT(code_dt)
+        if code_dt is None: self.dt = []
+        if not isinstance(code_dt, list): code_dt = [code_dt]
+        # Définir la liste des DT à utiliser
+        self.dt = [self.quebec.getDT(code_dt) for code_dt in code_dt]
+
+    def use_filter_territoire(self, use_dt=True, use_cs=False):
+        """
+        Permet de définir les paramètres de territoire à utiliser pour
+        les filtres de couche selon les paramètres de DT et de CS du gestionnaire de couche.
+
+        Args:
+            use_dt (bool, optional): La valeur pour utiliser les DT. Defaults to True.
+            use_cs (bool, optional): La valeur pour utiliser les CS. Defaults to False.
+
+        Returns: Les paramètres "use_dt", "use_cs" pour les filtres de couche
+        """
+        dt = self.getDT(use_dt, as_list=True) if use_dt else None
+        cs = self.getCS(use_cs, dt, as_list=True) if use_cs else None
+        if cs is not None:
+            d1 = [self.quebec.getDTFromCS(c) for c in cs]
+            if isinstance(use_cs, list): 
+                d2 = []
+                for c in use_cs: d2.extend(self.quebec.getDTFromCS(c, as_list=True))
+            else: d2 = self.quebec.getDTFromCS(use_cs, as_list=True)
+            if d1 == d2: dt = list(set(d1))
+        return dt, cs
 
     def updateSearchEngine(self):
         """ Permet de mettre à jour l'index de recherche selon l'index des couches """
