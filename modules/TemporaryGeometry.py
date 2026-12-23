@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
 from qgis.gui import QgsVertexMarker, QgsMapCanvas, QgsRubberBand
 from qgis.core import QgsWkbTypes
-from qgis.PyQt.QtGui import QColor
-from PyQt5.QtGui import QPen, QBrush
-from PyQt5.QtCore import Qt, QPointF
+from qgis.PyQt.QtGui import QColor, QPen, QBrush
+from qgis.PyQt.QtCore import Qt, QPointF
 
 from .PluginParametres import PluginParametres
 
@@ -20,7 +19,7 @@ class CustomMarkerDirection(QgsVertexMarker):
 
     def paint(self, painter):
         # Customize marker appearance
-        painter.setPen(QPen(Qt.black, 1))
+        painter.setPen(QPen(Qt.GlobalColor.black, 1))
         painter.setBrush(QBrush(QColor(0, 0, 0)))
         painter.drawPolygon(self.polygon)
 
@@ -166,10 +165,10 @@ class TemporaryGeometry:
             QgsRubberBand: La geometrie temporaire 
         """
         segment = QgsRubberBand(canvas)
-        color = QColor("#df05c6")
+        color = QColor("#00d6d6")
         color.setAlpha(90)
         segment.setColor(color)
-        segment.setLineStyle(Qt.DashDotDotLine)
+        segment.setLineStyle(Qt.PenStyle.DashDotDotLine)
         segment.setWidth(2)
         return segment
     
@@ -278,7 +277,7 @@ class TemporaryGeometry:
         segment.setColor(color)
         color.setAlpha(60)
         segment.setFillColor(color)
-        segment.setLineStyle(Qt.DotLine)
+        segment.setLineStyle(Qt.PenStyle.DotLine)
         segment.setWidth(1)
         return segment
     

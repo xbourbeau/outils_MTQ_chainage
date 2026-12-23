@@ -4,8 +4,9 @@ import numpy as np
 import os
 from ast import literal_eval
 from typing import Union, Dict
-from qgis.core import QgsVectorLayer, QgsApplication, QgsProject
+from qgis.core import QgsVectorLayer, QgsApplication, QgsProject, QgsRasterLayer
 from qgis.gui import QgisInterface
+from ..utilitaire.Utilitaire import Utilitaire
 from ..param import (
     C_ALIAS, C_DEFAULT_STYLE, C_CS, C_DT, C_ID_NAME, C_ID_TYPE, C_TYPE_DT,
     C_NAME, C_PROV, C_REQUESTS, C_SOURCE, C_STYLES, C_TAG, C_TYPE_CS, C_SEARCH_FIELDS,
@@ -16,12 +17,14 @@ from .LoadLayer import LoadLayer
 
 class LayerMTQ:
     """ Définition d'un objet LayerMTQ qui permet de représenter une couche QGIS """
+    # Permet de savoir que la couche est vectoriel
+    is_vectoriel = True
 
     __slots__ = ("layer_id", "layer_name", "layer_provider", "layer_tags",
                  "key_field_name", "key_field_type", "dt_field_name", "dt_field_type",
                  "cs_field_name", "cs_field_type", "layer_styles", "default_style",
                  "layer_requests", "layer_source", "search_fields", "description", "lien_geocatalogue",
-                 "recherchable")
+                 "recherchable", "task_load_layer", "_need_authentification")
 
     def __init__(self,
                  id,
@@ -76,6 +79,9 @@ class LayerMTQ:
         self.setRequests(request)
         # Set le lien vers le géocatalogue
         self.lien_geocatalogue = lien_geocatalogue
+
+        # LAYER FLAGS
+        self._need_authentification = False
 
     @classmethod
     def fromPDSerie(cls, layer_name, layer_info:pd.Series):
@@ -135,30 +141,48 @@ class LayerMTQ:
         self.layer_tags.extend(tags)
 
     def asVectorLayer(self, **kwargs):
-        return QgsVectorLayer(self.dataSource(**kwargs), self.name(), self.dataProvider())
+        if self.is_vectoriel: return QgsVectorLayer(self.dataSource(**kwargs), self.name(), self.dataProvider())
+
+    def asRasterLayer(self, **kwargs):
+        if not self.is_vectoriel: return QgsRasterLayer(self.dataSource(**kwargs), self.name(), self.dataProvider())
+
+    def asQGISLayer(self, **kwargs):
+        """ Permet de retourner la couche en tant que couche QGIS selon son type """
+        if self.is_vectoriel: return self.asVectorLayer(**kwargs)
+        else: return self.asRasterLayer(**kwargs)
 
     def createRequest(self, request:str):
         """ Permet de créer un clause WHERE SQL pour filtrer selon une requête du dictionnaire de la couche """
         # Ajouter la requête du dictionnaire des requetes si elle est dedans
         return self.requests().get(request, request)
 
-    def createRequestCS(self, cs:CS):
+    def createRequestCS(self, list_cs:Union[list[CS], CS]):
         """ Permet de créer un clause WHERE SQL pour filtrer selon un objet CS """
         # Vérifier si une DT est spécifié
         if self.cs_field_name == "": return None
-        if self.cs_field_type == "code": cs_value = cs.code(as_string=True)
-        else: cs_value = cs.name(type=self.cs_field_type)
+        # Convertir en liste si un seul objet CS est passé en argument
+        if not isinstance(list_cs, list): list_cs = [list_cs]
+        cs_values = []
+        for cs in list_cs:
+            if self.cs_field_type == "code": cs_value = cs.code(as_string=True)
+            else: cs_value = cs.name(type=self.cs_field_type)
+            cs_values.append(cs_value)
         # Mettre la valeur du nom dans la requete selon le type
-        return f"{self.cs_field_name} LIKE '{cs_value}'"
+        return f"""{self.cs_field_name} IN ({','.join([f"'{cs_value}'" for cs_value in cs_values])})"""
 
-    def createRequestDT(self, dt:DT):
+    def createRequestDT(self, list_dt:Union[list[DT], DT]):
         """ Permet de créer un clause WHERE SQL pour filtrer selon un objet DT """
         # Vérifier si une DT est spécifié
         if self.dt_field_name == "": return None
-        if self.dt_field_type == "code": dt_value = dt.code(as_string=True)
-        else: dt_value = dt.name(type=self.dt_field_type)
+        # Convertir en liste si un seul objet DT est passé en argument
+        if not isinstance(list_dt, list): list_dt = [list_dt]
+        dt_values = []
+        for dt in list_dt:
+            if self.dt_field_type == "code": dt_value = dt.code(as_string=True)
+            else: dt_value = dt.name(type=self.dt_field_type)
+            dt_values.append(dt_value)
         # Mettre la valeur du nom dans la requete selon le type
-        return f"{self.dt_field_name} LIKE '{dt_value}'"
+        return f"""{self.dt_field_name} IN ({','.join([f"'{dt_value}'" for dt_value in dt_values])})"""
 
     def createRequestId(self, list_id:list):
         """ Permet de créer un clause WHERE SQL pour filtrer selon une liste d'identifiant """
@@ -178,8 +202,8 @@ class LayerMTQ:
             - where_clause (str): Une clause WHERE en SQL pour filtrer la couche
             - extent (QgsRectangle): Une étendu pour filtrer la couche 
             - ids (list): Une liste d'indentifiant à afficher
-            - use_dt (DT): La DT à filtrer True = la DT par défault
-            - use_cs (CS): Le CS à filtrer True = le CS par défault
+            - dt (DT): La DT à filtrer True = la DT par défault
+            - cs (CS): Le CS à filtrer True = le CS par défault
         """
         
         # Liste des conditions à ajouter pour le datasource
@@ -190,11 +214,11 @@ class LayerMTQ:
         # Vérifier si une DT est spécifié
         if kwargs.get("dt", False) and self.dt_field_name != "":
             # Ajouter une requete pour filtrer par DT
-            where.append(self.createRequestDT(dt=kwargs["dt"]))
+            where.append(self.createRequestDT(list_dt=kwargs["dt"]))
         # Vérifier si une CS est spécifié
         if kwargs.get("cs", False) and self.cs_field_name != "":
             # Ajouter une requete pour filtrer par CS
-            where.append(self.createRequestCS(cs=kwargs["cs"]))
+            where.append(self.createRequestCS(list_cs=kwargs["cs"]))
         # Vérifier si des ID sont spécifié
         if "ids" in kwargs and self.key_field_name != "":
             # Ajouter une requete pour filtrer par ID
@@ -259,26 +283,29 @@ class LayerMTQ:
         """ Permet de retourner le lien vers le géocatalogue """
         return self.lien_geocatalogue
 
-    def load(self, **kwargs):
-        task_load_layer = self.getLoadTask(**kwargs)
-        # Ajouter la tâche
-        task_load_layer.taskCompleted.connect(lambda: self.returnLayerFromTask(task_load_layer))
-        QgsApplication.taskManager().addTask(task_load_layer)
-
     def name(self)->str:
         """ Permet de retourner le nom de la couche """
         return self.layer_name
 
     def hasSameSource(self, source):
         """ Permet de vérifier si la couche à la même source de fichier qu'une source en entrée """
-        return self.source() == source
+        try: return os.path.samefile(self.source(), source)
+        except: return False
             
     def requests(self):
         """ Permet de retourner le dictionnaire des requêtes """
         return self.layer_requests
 
-    def returnLayerFromTask(self, task:LoadLayer):
-        return task.getLayer()
+    def addLayer(self, layer, iface:QgisInterface=None, use_style=True):
+        # Ajouter la couche au projet
+        map_layer = QgsProject.instance().addMapLayer(layer)
+        
+        if not use_style is False: style = self.getStyle(use_style)
+        else: style = None
+        # Définir un style si spécifié
+        if style: 
+            map_layer.loadNamedStyle(style)
+            if iface: iface.layerTreeView().refreshLayerSymbology(map_layer.id())
 
     def setCSField(self, cs_field_name:str, cs_field_type:str):
         """
@@ -335,8 +362,12 @@ class LayerMTQ:
         else: self.key_field_type = "str"
 
     def setName(self, name:str):
-        """ Permet de définir le nom de la couche """
-        self.layer_name = name
+        """
+        Permet de définir le nom de la couche.
+        L'id de la couche est utilisé comme nom si le nom n'est pas spécifié
+        """
+        if name: self.layer_name = name
+        else: self.layer_name = self.layer_id
 
     def setRecherchable(self, recherchable=True):
         """
@@ -399,15 +430,25 @@ class LayerMTQ:
         """ Permet de retourner le dictionnaire des styles """
         return self.layer_styles
 
-    def show(self, iface:QgisInterface=None, use_style=True, **kwargs):
-        if not use_style is False: style = self.getStyle(use_style)
-        else: style = None
+    def show(self, iface:QgisInterface=None, use_style=True, load_in_background=False, **kwargs):
+        """
+        Permet de montrer la couche dans la carte.
 
-        # Ajouter la couche au projet
-        map_layer = QgsProject.instance().addMapLayer(self.asVectorLayer(**kwargs))
-        # Définir un style si spécifié
-        if style: map_layer.loadNamedStyle(style)
-        if iface: iface.layerTreeView().refreshLayerSymbology(map_layer.id())
+        Args:
+            iface (QgisInterface, optional): L'interface QGIS pour refresh la symbologie. Defaults to None.
+            use_style (bool, optional): Si le style doit être utilisé. Defaults to True.
+            load_in_background (bool, optional): Si la couche doit être chargée en arrière-plan. Defaults to False.
+        """
+        # Vérifier si la couche doit être chargée en arrière-plan ou non
+            # Créer la tâche de chargement de la couche
+            #self.task_load_layer = self.getLoadTask(**kwargs)
+            # Ajouter la tâche de chargement de la couche et définir la fonction à exécuter une fois la tâche complétée
+            #self.task_load_layer.layer_con.connect(lambda layer: self.addLayer(layer, iface=iface, use_style=use_style))
+            #QgsApplication.taskManager().addTask(self.task_load_layer)
+            # Informer l'utilisateur du début de la tâche
+            #Utilitaire.InfoMessage(iface, self.task_load_layer.description())
+        # Ajouter la couche directement sans utiliser une tâche de chargement
+        self.addLayer(self.asQGISLayer(**kwargs), iface=iface, use_style=use_style)
 
     def source(self):
         """ Permet de retourner la source de la couche """

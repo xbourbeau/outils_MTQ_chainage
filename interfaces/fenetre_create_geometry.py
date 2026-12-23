@@ -24,10 +24,9 @@
 import os
 from qgis.gui import QgisInterface, QgsDockWidget
 from qgis.PyQt import uic
-from qgis.PyQt.QtCore import pyqtSignal
-from PyQt5.QtCore import Qt
-from qgis.PyQt.QtWidgets import (QDockWidget, QAction, QMenu, QCheckBox, QToolButton,
-                                 QWidgetAction, QSpinBox, QLabel, QApplication )
+from qgis.PyQt.QtCore import pyqtSignal, Qt, QEvent
+from qgis.PyQt.QtWidgets import (QDockWidget, QAction, QMenu, QToolButton,
+                                 QWidgetAction, QSpinBox, QLabel)
 
 from ..modules.PluginParametres import PluginParametres
 from ..modules.CompleterRTSS import CompleterRTSS
@@ -68,12 +67,14 @@ class fenetreCreationGeometrie(QDockWidget, FORM_CLASS):
         self.setActions()
 
     def eventFilter(self, source, event):
-        if event.type() == event.KeyPress:
-            if event.key() == Qt.Key_Return:
-                self.btn_add.animateClick()
-            if event.key() == Qt.Key_Tab:
+        if event.type() == QEvent.Type.KeyPress:
+            if event.key() == Qt.Key.Key_Return: self.btn_add.animateClick()
+            if event.key() == Qt.Key.Key_Tab: 
                 self.txt_rtss.setFocus()
+                return True
+
         return super().eventFilter(source, event)
+
 
     def closeEvent(self, event):
         if self.isVisible():
@@ -87,10 +88,10 @@ class fenetreCreationGeometrie(QDockWidget, FORM_CLASS):
         else:
             # Get all dock widgets in left area
             left_docks = self.iface.mainWindow().findChildren(QgsDockWidget)
-            left_docks = [d for d in left_docks if self.iface.mainWindow().dockWidgetArea(d) == Qt.LeftDockWidgetArea]
+            left_docks = [d for d in left_docks if self.iface.mainWindow().dockWidgetArea(d) == Qt.DockWidgetArea.LeftDockWidgetArea]
             # Tabify with last dock widget
             if len(left_docks) > 1: self.iface.mainWindow().tabifyDockWidget(left_docks[-2], self)
-            self.iface.addDockWidget(Qt.LeftDockWidgetArea, self)
+            self.iface.addDockWidget(Qt.DockWidgetArea.LeftDockWidgetArea, self)
             # Créer le completer
             completer = CompleterRTSS(self.geocode, parent=self.txt_rtss, formater_rtss=False)
             # Appliquer le Completer au LineEdit
@@ -140,7 +141,7 @@ class fenetreCreationGeometrie(QDockWidget, FORM_CLASS):
         # Définir le menu d'option du Chainage ========================
         self.act_param_chainage.setMenu(QMenu())
         self.act_param_chainage.setToolTip("Options")
-        self.act_param_chainage.setPopupMode(QToolButton.InstantPopup)
+        self.act_param_chainage.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.act_param_chainage.setIcon(self.params.getIcon("parametres"))
 
         widget_action_chainage1 = QWidgetAction(self.act_param_chainage.menu())
@@ -154,7 +155,7 @@ class fenetreCreationGeometrie(QDockWidget, FORM_CLASS):
         # Définir le menu d'option du Offset ========================
         self.act_param_offset.setMenu(QMenu())
         self.act_param_offset.setToolTip("Options")
-        self.act_param_offset.setPopupMode(QToolButton.InstantPopup)
+        self.act_param_offset.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.act_param_offset.setIcon(self.params.getIcon("parametres"))
 
         widget_action_offset1 = QWidgetAction(self.act_param_offset.menu())

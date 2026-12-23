@@ -6,7 +6,7 @@ from ..modules.PluginParametres import PluginParametres
 
 GROUP_NAME = PluginParametres().getValue("expression_group_name")
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def lien_sigo(geom:QgsGeometry, crs:QgsCoordinateReferenceSystem, feature, parent):
   """
   Permet de retourner un lien SIGO avec une vue sur un étendu d'une géometrie en entrée.<br>
@@ -26,7 +26,7 @@ def lien_sigo(geom:QgsGeometry, crs:QgsCoordinateReferenceSystem, feature, paren
   # Retourner le RTSS formater
   return SIGO().getURLFromExtent(extent=geom.boundingBox(), crs=crs)
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def lien_sigo_complet(geom:QgsGeometry, crs, max_zoom, offset, layers_wms, search, feature, parent):
   """
   Permet de retourner un lien SIGO avec une vue sur un étendu d'une géometrie en entrée.<br>
@@ -60,7 +60,7 @@ def lien_sigo_complet(geom:QgsGeometry, crs, max_zoom, offset, layers_wms, searc
     search=search,
     crs=crs)
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def lien_planiactif(geom:QgsGeometry, crs:QgsCoordinateReferenceSystem, feature, parent):
   """
   Permet de retourner un lien PlaniActif avec une vue sur un étendu d'une géometrie en entrée.<br>
@@ -80,7 +80,7 @@ def lien_planiactif(geom:QgsGeometry, crs:QgsCoordinateReferenceSystem, feature,
   # Retourner le RTSS formater
   return PlaniActif().getURLFromExtent(extent=geom.boundingBox(), crs=crs)
 
-@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[])
+@qgsfunction(args='auto', group=GROUP_NAME, referenced_columns=[], register=False)
 def lien_planiactif_complet(geom:QgsGeometry, crs, max_zoom, offset, layers_wms, search, feature, parent):
   """
   Permet de retourner un lien planiactif avec une vue sur un étendu d'une géometrie en entrée.<br>

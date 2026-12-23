@@ -3,6 +3,7 @@ from qgis.core import QgsPointXY, QgsGeometry, QgsVectorLayer, QgsField, QgsProj
 from qgis.PyQt.QtCore import QVariant
 import pyodbc
 import pandas as pd
+import os
 
 class GSR:
     """ Objet qui permet de ce connecter à la Base de données GSR et de retourner des panneaux """
@@ -28,14 +29,26 @@ class GSR:
         self.connextion_str = 'DSN=%s' % dsn
         self.dsn_is_valide = self.testConnection(self.connextion_str)
     
-    def getPanneau(self, code_nsr, add_layer=True):
+    def get_panneau_vitesse(self, add_layer=True, style=None):
+        """
+        Permet de charger toutes les panneaux des limite de vitesse.
+
+        Args:
+            add_layer (bool, optional): Ajouter la couche résultat. Defaults to True.
+            style (_type_, optional): Path d'un style QML à applique sur la couche. Defaults to None.
+        """
+        layer = self.getPanneau(code_nsr=[f"P-070-2-{i}" for i in range(20, 110, 10)], add_layer=add_layer)
+        if add_layer and os.path.exists(style): layer.loadNamedStyle(style)
+
+    def getPanneau(self, code_nsr, add_layer=True, lower_message=True):
         """
         Méthode qui permet d'ajouter une couche temporaire dans la carte qui contient 
         la localisation des panneaux selon le code NSR.
 
         Args:
             - code_nsr (Liste of str): Liste des codes NSR des panneaux ex: ["I-185-1", "I-185-2"]
-            - add_layer (bool): Ajouter la couche résultat au projet
+            - add_layer (bool): Ajouter la couche résultat au projet. Default to True
+            - lower_message (bool): Convertir en minuscule le text du messagae. Default to True
         """
         if self.dsn_is_valide:
             # Lire la table des panneaux dans un data frame Pandas
@@ -49,7 +62,7 @@ class GSR:
             # Mettre le champs messages en Text si NULL
             data["Message"].fillna("")
             # Mettre le champs messages toute en minuscule
-            data['Message'] = data['Message'].str.lower()
+            if lower_message: data['Message'] = data['Message'].str.lower()
 
             # Produire la requete à utiliser en fonction des Code NSR 
             request = '(%s)' % (' or '.join(['NSR_PHOTO_trim == "%s"' % code for code in code_nsr]))
@@ -85,12 +98,13 @@ class GSR:
             pr.addFeatures(feats)
             vl.updateExtents()
             # Ajouter la couche au projet
-            if add_layer: QgsProject.instance().addMapLayer(vl)
+            if add_layer: vl = QgsProject.instance().addMapLayer(vl)
             return vl
     
     
-    ''' *** À titre informatique seulement, ne fonctionne pas *** '''
+    
     def getPanneauEtSousPanneau(self):
+        ''' *** À titre informatique seulement, ne fonctionne pas *** '''
         # Conversion des types utilisé pour limiter l'espace
         data["NOM_DT"] = data["NOM_DT"].astype("category")
         data["NSR_PHOTO_trim"] = data["NSR_PHOTO_trim"].astype("category")

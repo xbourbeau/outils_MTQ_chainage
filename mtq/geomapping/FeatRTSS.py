@@ -126,7 +126,7 @@ class FeatRTSS(RTSS):
             - 2 = description (Autoroute)
             - 3 = les 2 ([10] - Autoroute)
         Args:
-            format (int, optional): Indique le format à utiliser. Defaults to 1.
+            format (int, optional): Indique le format à utiliser. Defaults to 2.
         """
         if format == 1: return self.class_fonct.code
         elif format == 3: return f"[{self.class_fonct.code}] - {self.class_fonct.description}"
@@ -293,8 +293,7 @@ class FeatRTSS(RTSS):
         Return (QgsGeometry): La géometrie linéaire géocoder
         """
         # Vérifier que la ligne contient un seule RTSS
-        if not self.isLineOnRTSS(line): 
-            raise Exception("La ligne doit etre entierement sur le RTSS")
+        if not self.isLineOnRTSS(line): raise Exception("La ligne doit être entièrement sur le RTSS.")
         # Indentifier si la ligne doit être interpoler sur le RTSS entre les 2 PointRTSS de la ligne
         if interpolate_on_rtss is None: interpolate_on_rtss = line.interpolate()
         # Géocoder le premier point de la ligne
@@ -647,7 +646,21 @@ class FeatRTSS(RTSS):
         # Retourner l'angle en degrees
         return math.degrees(angle)
     
-    def interpolateOffsetAtChainage(self, chainage, chainage_d, chainage_f, offset_d, offset_f):
+    def interpolateOffsetAtChainage(self, chainage:Chainage, chainage_d:Chainage, chainage_f:Chainage, offset_d:float, offset_f:float):
+        """
+        Méthode qui permet de calculer le offset d'une ligne à un chainage par rapport au RTSS.
+        Depriciated: Utiliser la méthode interpolate_point_offset à la place.
+
+        Args:
+            - chainage (str/real): Le chainage pour lequel interpoler le offset
+            - chainage_d (str/real): Le chainage de début de la ligne
+            - chainage_f (str/real): Le chainage de fin de la ligne
+            - offset_d (real): Le offset de début de la ligne
+            - offset_f (real): Le offset de fin de la ligne
+        """
+        return self.interpolate_point_offset(chainage, chainage_d, chainage_f, offset_d, offset_f)
+
+    def interpolate_point_offset(self, chainage:Chainage, chainage_d:Chainage, chainage_f:Chainage, offset_d:float, offset_f:float):
         """
         Méthode qui permet de calculer le offset d'une ligne à un chainage par rapport au RTSS.
 
@@ -660,12 +673,12 @@ class FeatRTSS(RTSS):
         """
         if chainage_d == chainage_f: return None
         if offset_d == offset_f: return offset_d
-        long_d = self.getLongFromChainage(chainage_d)
-        long_f = self.getLongFromChainage(chainage_f)
-        long = self.getLongFromChainage(chainage)
-        # Retourner le offset de la ligne à la position du chainage
-        return interpolateOffsetOnLine(long_d+long, long_f-long_d, offset_d, offset_f)
-    
+        chainage_d = self.getLongFromChainage(chainage_d)
+        chainage_f = self.getLongFromChainage(chainage_f)
+        chainage = self.getLongFromChainage(chainage)
+        # Retourner le offset interpolé
+        return offset_d + ((offset_f - offset_d) * abs(chainage - chainage_d) / abs(chainage_f - chainage_d))
+
     def isChainageOnRTSS(self, chainage:Union[int, float, Chainage])->bool:
         """ Méthode qui permet de vérifier si le chainage est valide pour le RTSS """
         return self.chainageDebut() <= chainage and self.chainageFin() >= chainage

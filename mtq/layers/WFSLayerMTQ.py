@@ -56,9 +56,11 @@ class WFSLayerMTQ(LayerMTQ):
             tags=tags,
             lien_geocatalogue=lien_geocatalogue)
 
-    def __str__ (self): return f"WFSLayerMTQ {self.name()}"
+        self._need_authentification = True
+
+    def __str__ (self): return self.name()
     
-    def __repr__ (self): return f"WFSLayerMTQ {self.name()}"
+    def __repr__ (self): return f"WFSLayerMTQ: ({self.name()})"
 
     def createRequestExtent(self, extent:QgsRectangle):
         return f"ST_Intersects(ST_GeometryFromText('{extent.asWktPolygon()}'), geometry)"
@@ -72,17 +74,16 @@ class WFSLayerMTQ(LayerMTQ):
         # Vérifier si une DT est spécifié
         if kwargs.get("dt", False) and self.dt_field_name != "":
             # Ajouter une requete pour filtrer par DT
-            where.append(self.createRequestDT(dt=kwargs["dt"]))
+            where.append(self.createRequestDT(list_dt=kwargs["dt"]))
         # Vérifier si une CS est spécifié
         if kwargs.get("cs", False) and self.cs_field_name != "":
             # Ajouter une requete pour filtrer par CS
-            where.append(self.createRequestCS(cs=kwargs["cs"]))
+            where.append(self.createRequestCS(list_cs=kwargs["cs"]))
         # Vérifier si des ID sont spécifié
         if "ids" in kwargs and self.key_field_name != "":
             # Ajouter une requete pour filtrer par ID
             ids = self.createRequestId(list_id=kwargs["ids"])
             if ids: where.append(ids)
-        #if "authid" in kwargs: authid = kwargs["authid"]
         # Vérifier si un étendu est spécifié
         if "extent" in kwargs:
             # Ajouter une requete pour filtrer l'étendue
@@ -110,11 +111,15 @@ class WFSLayerMTQ(LayerMTQ):
         """ Permet de retourner le chemin vers le fichier de la couche """
         return None
 
+    def getCapabilities(self):
+        """ Permet de retourner le url du getCapabilities du sevices de la couche. """
+        return f"{self.url(False)}?service=WFS&request=GetCapabilities"
+
     def hasSameSource(self, source:QgsDataSourceUri):
         """ Permet de vérifier si la couche à la même source de fichier qu'une source en entrée """
         type_name_1 = WFSLayerMTQ.typenameFormat(source.param("typename"), ms=False)
         type_name_2 = WFSLayerMTQ.typenameFormat(self.typename(), ms=False)
-        return type_name_1 == type_name_2
+        return type_name_1 == type_name_2 
 
     def setSource(self, source:str):
         """ Permet de définir la source de la couche """
@@ -122,7 +127,7 @@ class WFSLayerMTQ(LayerMTQ):
         self.layer_url = source["url"]
         self.layer_srsname = source["srsname"]
         self.layer_typename = source["typename"]
-        self.layer_version = source["version"]
+        self.layer_version = source.get("version", "auto")
 
     def source(self, use_request=None, **kwargs):
         """
@@ -153,8 +158,10 @@ class WFSLayerMTQ(LayerMTQ):
         source.setParam('typename', self.typename())
         # Définir une requête si spécifié
         if use_request: source.setSql(use_request)
+
         # Définir L'identifiant d'authentification du service web
-        if not kwargs.get("authid", None) is None: source.setAuthConfigId(kwargs["authid"])
+        if self._need_authentification:    
+            if not kwargs.get("authid", None) is None: source.setAuthConfigId(kwargs["authid"])
         # Retoruner le datasource
         return source.uri(False)
         
@@ -184,8 +191,8 @@ class WFSLayerMTQ(LayerMTQ):
     def typename(self):
         return self.layer_typename
 
-    def url(self):
-        return self.layer_url
+    def url(self, with_interogation_mark=True):
+        return f"{self.layer_url.replace("?", "")}{"?" if with_interogation_mark else ""}"
 
     def version(self):
         return self.layer_version

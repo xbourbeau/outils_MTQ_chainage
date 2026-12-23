@@ -25,7 +25,7 @@ class Region:
     def __repr__ (self): return f"Region: {self.name()} ({self.code(as_string=True)})"
 
     def __eq__(self, other):
-        if isinstance(other, Region): return self.name() == other.name()
+        if isinstance(other, Region): return self.name() == other.name() and self.code() == other.code()
         else: 
             try:
                 if self.code() == other: return True
@@ -41,6 +41,8 @@ class Region:
                     self.code(as_string=True) != other,
                     self.name().lower() != str(other).lower()])
             except: return False
+
+    def __hash__(self): return hash((self.name(), self.code()))
 
     def code(self, as_string=False):
         """ Méthode qui retourne le code de la région """

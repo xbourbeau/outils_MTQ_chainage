@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
-from qgis.core import QgsField, QgsVectorLayer
-from qgis.PyQt.QtCore import QVariant
-from .PluginParametres import PluginParametres
+from qgis.core import QgsField, QgsVectorLayer, QgsProject
+from qgis.PyQt.QtCore import QMetaType
 
-from ..functions.addLayerToMap import addLayerToMap
+from .PluginParametres import PluginParametres
 from ..mtq.fnt import validateLayer
 
 class PluginTemporaryLayer:
@@ -12,7 +11,7 @@ class PluginTemporaryLayer:
         pass
 
     @staticmethod
-    def getLayerEcusson(canvas, crs_authid):
+    def getLayerEcusson(crs_authid):
         """
         Permet de créer ou retourner la couche temporaire pour les écussons
 
@@ -39,14 +38,16 @@ class PluginTemporaryLayer:
         if field_class == field_route or field_class == '': field_class = "Classification"
         
         layer.dataProvider().addAttributes([
-            QgsField(field_route, QVariant.String),
-            QgsField(field_class, QVariant.String)])
+            QgsField(field_route, QMetaType.Type.QString),
+            QgsField(field_class, QMetaType.Type.QString)])
         layer.updateFields()
 
-        return addLayerToMap(canvas, layer, style=params.getValue("layer_ecusson_style"))
+        map_layer = QgsProject.instance().addMapLayer(layer)
+        map_layer.loadNamedStyle(params.getValue("layer_ecusson_style"))
+        return map_layer
     
     @staticmethod
-    def createLayerChainage(canvas, crs_authid):
+    def createLayerChainage(crs_authid):
         """
         Permet de creer une couche temporaire pour ajouter les points de recheche des chainages
 
@@ -69,8 +70,11 @@ class PluginTemporaryLayer:
         # Create layer
         layer = QgsVectorLayer(f"point?crs={crs_authid}", layer_name, "memory")
         layer.dataProvider().addAttributes([
-            QgsField(field_rtss, QVariant.String),
-            QgsField(field_chainage, QVariant.Int),
-            QgsField(field_chainage_formater, QVariant.String)])
+            QgsField(field_rtss, QMetaType.Type.QString),
+            QgsField(field_chainage, QMetaType.Type.Int),
+            QgsField(field_chainage_formater, QMetaType.Type.QString)])
         layer.updateFields()
-        return addLayerToMap(canvas, layer, style=params.getValue("layer_chainage_style"))
+
+        map_layer = QgsProject.instance().addMapLayer(layer)
+        map_layer.loadNamedStyle(params.getValue("layer_chainage_style"))
+        return map_layer

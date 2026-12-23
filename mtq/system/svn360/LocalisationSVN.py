@@ -43,14 +43,14 @@ class LocalisationSVN:
             chainage=None)
 
     def __repr__(self):
-        if self.mode == "coordinates": return f"LocalisationSVN(x={self.x}, y={self.y}, epsg={self.epsg})"
-        else: return f"LocalisationSVN({self.rtss}', {self.chainage})"
+        if self.mode == "coordinates": return f"LocalisationSVN(x={self.x()}, y={self.y()}, epsg={self.epsg()})"
+        else: return f"LocalisationSVN({self.rtss()}', {self.chainage()})"
 
     def mode(self): return self._mode
 
     def rtss(self): return self._rtss.valueFormater()
 
-    def chainage(self): return self._chainage.value(precision=0)
+    def chainage(self): return int(self._chainage.value(precision=0))
 
     def x(self): return self._x
 

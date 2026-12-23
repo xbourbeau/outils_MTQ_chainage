@@ -23,13 +23,11 @@
  This script initializes the plugin, making it known to QGIS.
 """
 
-# noinspection PyPep8Naming
-def classFactory(iface):  # pylint: disable=invalid-name
+def classFactory(iface):
     """Load MtqPluginChainage class from file plugin_main.
 
     :param iface: A QGIS interface instance.
     :type iface: QgsInterface
     """
-    #
     from .plugin_main import MtqPluginChainage
     return MtqPluginChainage(iface)

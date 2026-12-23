@@ -1,5 +1,4 @@
 # -*- coding: utf-8 -*-
-from ..functions.reprojections import reprojectGeometry
 from typing import Union
 from qgis.core import QgsGeometry, QgsCoordinateReferenceSystem
 from .Region import Region

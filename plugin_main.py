@@ -23,7 +23,7 @@
 """
 # Import QGIS
 from qgis.PyQt.QtGui import QIcon, QKeySequence
-from qgis.PyQt.QtWidgets import QAction, QToolButton, QMenu, QWidgetAction, QCheckBox
+from qgis.PyQt.QtWidgets import QAction, QToolButton, QMenu, QWidgetAction, QCheckBox, QDockWidget
 from qgis.core import (QgsProject, QgsPointXY, QgsApplication, QgsCoordinateTransform,
                        QgsRectangle, Qgis, QgsExpression, QgsVectorLayerUtils)
 from qgis.gui import QgsMapMouseEvent, QgisInterface
@@ -32,26 +32,17 @@ from qgis.gui import QgsMapMouseEvent, QgisInterface
 import os
 import copy
 
-import sys
-# Get the current directory and add 'rapidfuzz' to the sys.path
-extra_packages = os.path.join(os.path.dirname(__file__), 'mtq/packages')
-if not extra_packages in sys.path: sys.path.append(extra_packages)
-
-# Import from Plugin
-from .modules.provider import Provider
-
 # Import Interfaces
 from .interfaces.fenetre_parametre import fenetreParametre
 from .interfaces.fenetre_selection_interval import fenetreSelectionInterval
 from .interfaces.fenetre_transect import fenetreTransect
 from .interfaces.fenetre_create_atlas import fenetreCreateAtlas
-from .interfaces.fenetre_geocodage_inverse import fenetreGeocodageInverse
 
-from .maptool.mtq_maptool_distance_rtss import MtqMapToolLongueurRTSS
-from .maptool.mtq_maptool_new_ecusson import MtqMapToolNewEcusson
-from .maptool.mtq_maptool_open_svn import MtqMapToolOpenSVN
-from .maptool.mtq_maptool_open_svn_360 import MtqMapToolOpenSVN360
-from .maptool.mtq_maptool_creer_geometry import MtqMapToolCreerGeometry
+from .maptool.maptool_distance_rtss import MaptoolLongueurRTSS
+from .maptool.maptool_new_ecusson import MaptoolNewEcusson
+from .maptool.maptool_open_svn import MaptoolOpenSVN
+from .maptool.maptool_open_svn360 import MaptoolOpenSVN360
+from .maptool.maptool_creer_geometry import MaptoolCreerGeometry
 
 from .modules.ToolbarWidjet import ToolbarWidjet
 from .modules.TemporaryGeometry import TemporaryGeometry
@@ -59,17 +50,36 @@ from .modules.PluginParametres import PluginParametres
 from .modules.CompleterRTSS import CompleterRTSS
 from .modules.PluginTemporaryLayer import PluginTemporaryLayer
 
-from .tasks.TaskGenerateReseauSegementation import TaskGenerateReseauSegementation
-
-from .mtq.core import Geocodage, Chainage, PointRTSS, ReseauSegmenter, SIGO, PlaniActif
+from .mtq.core import Geocodage, Chainage, SIGO, PlaniActif
 from .mtq.fnt import validateLayer
-from .mtq.utils import Utilitaire as Utils
+from .mtq.utils import Utilitaire
 
-from .functions.getVisibleFeatures import getVisibleFeatures
-from .functions.getToolTipPosition import getToolTipPosition
+from .functions.visible_symbologie_features import visible_symbologie_features
 
 from .expressions.expression_geocodage import *
 from .expressions.expression_sigo import *
+from .expressions.expression_svn360 import *
+
+CUSTOM_EXPRESSIONS = [
+    formater_rtss,
+    deformater_rtss,
+    formater_chainage,
+    deformater_chainage,
+    get_rtss,
+    get_rtss_formater,
+    get_chainage,
+    get_chainage_formater,
+    get_distance_to_rtss,
+    rtss_side,
+    geocoder_line,
+    geocoder_point,
+    geocoder_polygon,
+    lien_sigo,
+    lien_sigo_complet,
+    lien_planiactif,
+    lien_planiactif_complet,
+    lien_svn360,
+]
 
 # DEV: Ajouter l'option d'ouvrir la fenêtre de Géocodage
 # DEV: Ajouter une option de modifer les sommet par RTSS chainage
@@ -92,22 +102,18 @@ class MtqPluginChainage:
         # Liste des actions pouvant êtres disabled
         self.plugin_active_actions = []
         self.actions_selection_rtss = []
-        # Liste des Outils (QgsMapTools) nécéssitant une référence à la couche des RTSS
-        self.maptools_needing_layer = []
-        self.menu_name = u"&Outils de chainage (MTQ)"
+        self.menu_name = u"&Outils de chainage (Transports Québec)"
         # Interfaces
         self.plugin_active_dlg = []
-        self.plugin_dlg = []
         
         # ToolBar des outils de chainage
-        self.toolbar_chaine = self.iface.addToolBar(u'Outils chainage (MTQ)')
+        self.toolbar_chaine = self.iface.addToolBar(u'Outils chainage (Transports Québec)')
         
-        # Référence du provider des scripts de géotraitment
-        # Ajouter les scripts au provider
-        self.provider = Provider()
-        QgsApplication.processingRegistry().addProvider(self.provider)    
         # Indicateur de l'état du plugin
         self.plugin_is_active = False
+
+        # Set des expressions customs charger
+        self.registered_expressions = set()
         # Class qui gère l'enregistrement des paramètres
         self.params = PluginParametres()
         
@@ -121,8 +127,6 @@ class MtqPluginChainage:
             nom_champ_long=self.params.getValue("field_chainage_fin"),
             nom_champ_chainage_d=self.params.getValue("field_chainage_debut"),
             precision=self.params.getValue("precision_chainage"))
-        # Réseau segmenter 
-        self.reseau_context = ReseauSegmenter(self.geocode)
         
         # Reférence à la carte
         self.canvas = self.iface.mapCanvas()
@@ -203,24 +207,18 @@ class MtqPluginChainage:
         # Ajouter un menu pour désactiver le plugin
         tool_button_setting = QToolButton(parent=self.iface.mainWindow())
         tool_button_setting.setMenu(QMenu())
-        tool_button_setting.setPopupMode(QToolButton.MenuButtonPopup)
+        tool_button_setting.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
         self.toolbar_chaine.addWidget(tool_button_setting)
         
         # ------------------ Action des parametres ------------------
-        dlg_params = fenetreParametre(self.iface)
+        self.dlg_params = None
         action_parametre = self.add_action(
             name='Paramètre',
             help_str='Ouvrir la fenêtre des paramètres',
             add_to_toolbar=False,
             add_to_menu=True,
-            callback=dlg_params.setInterfaceActive,
+            callback=self.load_interface_parametre,
             parent=self.iface.mainWindow())
-        dlg_params.plugin_actif.connect(self.setPluginActive)
-        dlg_params.plugin_inactif.connect(self.setPluginInactive)
-        dlg_params.generate_index.connect(self.generateContextLayerIndex)
-        dlg_params.delete_index.connect(self.deleteContextLayerIndex)
-        dlg_params.parametre_updated.connect(self.updatedSettings)
-        self.plugin_dlg.append(dlg_params)
         tool_button_setting.setDefaultAction(action_parametre)
 
         # ------------------ Widjet checkbox ------------------
@@ -234,7 +232,7 @@ class MtqPluginChainage:
         self.tracingChainage = self.add_action(
             name='Suivre le chainage',
             help_str='Suivre le chainage selon la position de la souris',
-            callback=self.actionChainage,
+            callback=self.action_suivre_chainage_in_map,
             parent=self.iface.mainWindow(),
             add_to_menu=False,
             add_to_active_plugin=True,
@@ -245,33 +243,30 @@ class MtqPluginChainage:
         # ------------------ Widjet LineEdit RTSS ------------------
         self.txt_rtss = ToolbarWidjet.createLineEdit()
         self.add_widjet(self.txt_rtss, font=font_rep, height=20, width=130)
-        self.txt_rtss.returnPressed.connect(self.zoomToFeat)
+        self.txt_rtss.returnPressed.connect(lambda: self.zoom_to_location(self.txt_rtss.text()))
         # ------------------ Widjet lable chainage ------------------
         self.add_widjet(ToolbarWidjet.createLable(" Chainage: "), font=font_lable, height=20)
         # ------------------ Widjet LineEdit chainage -----------------
         self.txt_chainage = ToolbarWidjet.createLineEdit()
         self.add_widjet(self.txt_chainage, font=font_rep, height=20, width=60)
-        self.txt_chainage.returnPressed.connect(self.zoomToFeatChainage)
+        self.txt_chainage.returnPressed.connect(lambda: self.zoom_to_location(self.txt_rtss.text(), chainage=self.txt_chainage.text()))
         self.suivi_chainage_is_connected = False
         # ------------------ Widjet LineEdit distance ------------------
         self.txt_distance = ToolbarWidjet.createLineEdit(read_only=True)
             
         # ------------------ Action de mesure le long d'un rtss ------------------
-        tool_mesurer = MtqMapToolLongueurRTSS(self.canvas, self.geocode, self.txt_distance)
-        action_mesurer = self.add_action(
+        self.maptool_mesurer_distance_rtss = None
+        self.action_mesurer_distance_rtss = self.add_action(
             name="Mesurer un chainage",
             help_str='Mesurer une longueur sur un RTSS',
-            callback=lambda active: self.canvas.setMapTool(tool_mesurer) if active else tool_mesurer.action().setChecked(True),
+            callback=self.set_maptool_mesurer_distance_rtss,
             add_to_menu=False,
             add_to_active_plugin=True,
             isCheckable=True,
             parent=self.iface.mainWindow())
-        # Set le bouton pour arrêter le mapTool
-        tool_mesurer.setAction(action_mesurer)
-        self.maptools_needing_layer.append(tool_mesurer)
 
         # Vérifier que l'action de mesurer une distance est dans la barre d'outil
-        if action_mesurer:
+        if self.action_mesurer_distance_rtss:
             # ------------------ Widjet lable distance ------------------
             self.add_widjet(ToolbarWidjet.createLable(" Distance: "), font=font_lable, height=20)
             self.add_widjet(self.txt_distance, font=font_rep, height=20, width=60)
@@ -282,19 +277,17 @@ class MtqPluginChainage:
         if len(self.params.getActionsInGroupe("intervalle")) > 1:
             tool_button_intervalle = QToolButton()
             tool_button_intervalle.setMenu(QMenu())
-            tool_button_intervalle.setPopupMode(QToolButton.MenuButtonPopup)
+            tool_button_intervalle.setPopupMode(QToolButton.ToolButtonPopupMode.MenuButtonPopup)
             self.toolbar_chaine.addWidget(tool_button_intervalle)
             add_toolbar = False
         else: add_toolbar = True
         list_of_group_selection = []
         
         # ------------------ Action afficher l'interval de chainage ------------------
-        # Instance de la fenêtre
-        dlg_interval_chainage = fenetreSelectionInterval(self.canvas)
-        actionAfficherChainage = self.add_action(
+        action_afficher_chainage = self.add_action(
             name="Calculer un interval de chainage",
             help_str='Calculer le chainage selon un intervalle pour les RTSS sélectionnés',
-            callback=dlg_interval_chainage.setInterfaceActive,
+            callback=self.load_interface_interval_chainage,
             parent=self.iface.mainWindow(),
             add_to_menu=False,
             add_to_toolbar=add_toolbar,
@@ -302,16 +295,13 @@ class MtqPluginChainage:
             add_to_active_plugin=True,
             active_on_rtss_selection=True,
             enabled_flag=False)
-        self.plugin_active_dlg.append(dlg_interval_chainage)
-        list_of_group_selection.append(actionAfficherChainage)
+        list_of_group_selection.append(action_afficher_chainage)
             
         # ------------------ Action afficher des transects ------------------
-        # Instance de la fenêtre
-        dlg_transect = fenetreTransect(self.canvas)
-        actionAfficherTransects = self.add_action(
+        action_afficher_transect = self.add_action(
             name="Calculer des transects",
             help_str='Calculer des transects le long des RTSS sélectionnés',
-            callback=dlg_transect.setInterfaceActive,
+            callback=self.load_interface_transect,
             parent=self.iface.mainWindow(),
             add_to_menu=False,
             add_to_toolbar=add_toolbar,
@@ -319,15 +309,13 @@ class MtqPluginChainage:
             add_to_active_plugin=True,
             active_on_rtss_selection=True,
             enabled_flag=False)
-        self.plugin_active_dlg.append(dlg_transect)
-        list_of_group_selection.append(actionAfficherTransects)
+        list_of_group_selection.append(action_afficher_transect)
             
         # ------------------ Action afficher des atlas ------------------
-        dlg_atlas = fenetreCreateAtlas(self.iface, self.geocode)
-        actionAfficherAtlas = self.add_action(
+        action_afficher_atlas = self.add_action(
             name="Calculer des atlas",
             help_str='Calculer des atlas le long des RTSS sélectionnés',
-            callback=dlg_atlas.setInterfaceActive,
+            callback=self.load_interface_atlas,
             parent=self.iface.mainWindow(),
             add_to_menu=False,
             add_to_toolbar=add_toolbar,
@@ -335,9 +323,7 @@ class MtqPluginChainage:
             add_to_active_plugin=True,
             active_on_rtss_selection=True,
             enabled_flag=False)
-        self.plugin_active_dlg.append(dlg_atlas)
-        list_of_group_selection.append(actionAfficherAtlas)
-        self.maptools_needing_layer.append(dlg_atlas)
+        list_of_group_selection.append(action_afficher_atlas)
             
         if not add_toolbar:
             first_action = True
@@ -353,72 +339,48 @@ class MtqPluginChainage:
         
         # ------------------ Action de placer des écussons ------------------
         # Créer le maptool
-        tool_add_ecusson = MtqMapToolNewEcusson(self.iface, self.geocode)
+        self.maptool_add_ecusson = None
         self.action_add_ecusson = self.add_action(
             name="Placer des écussons",
             help_str='Placer des écussons sur la carte',
-            callback=lambda active: self.canvas.setMapTool(tool_add_ecusson) if active else tool_add_ecusson.action().setChecked(True),
+            callback=self.set_maptool_ecusson,
             parent=self.iface.mainWindow(),
             isCheckable=True,
             add_to_active_plugin=True,
             add_to_menu=False)
-        # Définir l'action de l'outils
-        tool_add_ecusson.setAction(self.action_add_ecusson)
-        self.maptools_needing_layer.append(tool_add_ecusson)
             
         # ------------------ Action de création de geometrie ------------------
-        tool_create_feat = MtqMapToolCreerGeometry(self.iface, self.geocode)
+        self.maptool_create_geometrie = None
         self.action_create_geometrie = self.add_action(
             name="Creation de geometrie",
             help_str="Numérisation par RTSS/chainage",
-            callback=lambda active: self.canvas.setMapTool(tool_create_feat) if active else tool_create_feat.action().setChecked(True),
+            callback=self.set_maptool_create_geometrie,
             parent=self.iface.mainWindow(),
             isCheckable=True,
             add_to_active_plugin=True,
             add_to_menu=False)
-        # Définir l'action de l'outils
-        tool_create_feat.setAction(self.action_create_geometrie)
-        self.maptools_needing_layer.append(tool_create_feat)
-
-        # ------------------ Action de géocodage inverse ------------------
-        dlg_geocodage_inverse = fenetreGeocodageInverse(self.iface, self.geocode, self.reseau_context)
-        action_geocodage_inverse = self.add_action(
-            name="Geocodage inverse",
-            help_str="Géocoder les RTSS/chainage d'une couche",
-            callback=dlg_geocodage_inverse.setInterfaceActive,
-            parent=self.iface.mainWindow(),
-            isCheckable=False,
-            add_to_active_plugin=True,
-            add_to_menu=False)
-        self.plugin_active_dlg.append(dlg_geocodage_inverse)
         
         # ------------------ Ouvrir une fenêtre SVN ------------------
-        tool_open_svn = MtqMapToolOpenSVN(self.canvas, self.geocode)
-        action_open_svn = self.add_action(
+        self.maptool_open_svn = None
+        self.action_open_svn = self.add_action(
             name="Open SVN",
             help_str='Ouvrir un emplacement dans SVN',
-            callback=lambda active: self.canvas.setMapTool(tool_open_svn) if active else tool_open_svn.action().setChecked(True),
+            callback=self.set_maptool_svn,
             add_to_active_plugin=True,
             isCheckable=True,
             parent=self.iface.mainWindow(),
             add_to_menu=False)
-        # Définir l'action de l'outils
-        tool_open_svn.setAction(action_open_svn)
-        self.maptools_needing_layer.append(tool_open_svn)
 
         # ------------------ Ouvrir une fenêtre SVN ------------------
-        tool_open_svn_360 = MtqMapToolOpenSVN360(self.canvas, self.geocode)
-        action_open_svn_360 = self.add_action(
+        self.maptool_open_svn360 = None
+        self.action_open_svn360 = self.add_action(
             name="Open SVN 360",
             help_str='Ouvrir un emplacement dans le nouveau SVN 360',
-            callback=lambda active: self.canvas.setMapTool(tool_open_svn_360) if active else tool_open_svn_360.action().setChecked(True),
+            callback=self.set_maptool_svn360,
             add_to_active_plugin=True,
             isCheckable=True,
             parent=self.iface.mainWindow(),
             add_to_menu=False)
-        # Définir l'action de l'outils
-        tool_open_svn_360.setAction(action_open_svn_360)
-        self.maptools_needing_layer.append(tool_open_svn_360)
         
         # ------------------ Ouvrir une fenêtre SIGO ------------------
         # Mettre à jour le tooltip selon l'option SIGO ou PlaniActifs
@@ -427,7 +389,7 @@ class MtqPluginChainage:
         self.action_open_sigo = self.add_action(
             name="Open SIGO",
             help_str=help_str,
-            callback=self.openSIGO,
+            callback=self.open_sigo_from_map,
             parent=self.iface.mainWindow(),
             add_to_menu=False)
             
@@ -445,19 +407,17 @@ class MtqPluginChainage:
  
     def unload(self):
         """ Removes the plugin menu item and icon from QGIS GUI."""
-        try:
-            # Retirer les scripts
-            if self.provider: QgsApplication.processingRegistry().removeProvider(self.provider)
-        except Exception as e: Utils.warningMessage(self.iface, f"Impossible de retirer les géotraitements: {str(e)}")
         # Désactiver le plugin
         try: self.setPluginInactive()
         except: pass
-        # Fermer toute les fenêtres du plugin
-        for dlg in self.plugin_dlg: dlg.close()
+
+        # Unload customs expressions using the plugin 
+        try: self.unload_custom_expressions()
+        except: pass
+
         # Retirer les Qaction du menu et de la barre d'outils 
         for action in self.actions: self.iface.removeToolBarIcon(action)
         self.iface.pluginMenu().removeAction(self.menu.menuAction())
-
         
         self.canvas.layersChanged.disconnect(self.setPluginActive)
         # Retirer de la carte les géometries temporaire
@@ -466,8 +426,6 @@ class MtqPluginChainage:
         self.canvas.scene().removeItem(self.mouse_text)
         # remove the toolbar
         del self.toolbar_chaine
-        # Éffacer la couche de contexte
-        del self.reseau_context
         del self.geocode
     
     def setPluginActive(self):
@@ -478,48 +436,46 @@ class MtqPluginChainage:
         # Vérifier si le plugin doit être mis actif
         if self.plugin_is_active: return None
         # Initialiser la référence du RTSS
-        if not self.setLayerRTSS(): return None
+        if not self.set_current_layer_rtss(): return None
         
         try:
             # Connecter les changement de CRS du canvas
-            self.canvas.destinationCrsChanged.connect(self.updateTransformContext)
-            self.layer_rtss.selectionChanged.connect(self.afficherActionWithSelection)
+            self.canvas.destinationCrsChanged.connect(self.update_transform_context)
+            self.layer_rtss.selectionChanged.connect(self.update_action_with_selection)
             self.layer_rtss.willBeDeleted.connect(self.setPluginInactive)
-            if self.params.getValue("use_only_on_visible"): self.layer_rtss.repaintRequested.connect(self.updateGeocode)
-            if self.action_create_geometrie: self.iface.currentLayerChanged.connect(self.updateActionIcon)
-            if self.params.showContextMenu(): self.canvas.contextMenuAboutToShow.connect(self.populateContextMenu)
+            if self.params.getValue("use_only_on_visible"): self.layer_rtss.repaintRequested.connect(self.update_module_geocodage)
+            if self.action_create_geometrie: self.iface.currentLayerChanged.connect(self.update_action_edition_icon)
+            if self.params.showContextMenu(): self.canvas.contextMenuAboutToShow.connect(self.populate_context_menu)
         # Afficher le message
-        except: return Utils.criticalMessage(
+        except: return Utilitaire.criticalMessage(
             self.iface, "Oups! Un problème est survenu avec les connections aux signaux...")
         
         try:
             # Définir le text par défault de la distance
             if self.txt_distance: self.txt_distance.setText(Chainage(0).valueFormater(self.params.getValue("precision_chainage")))
-                
-            for maptool in self.maptools_needing_layer: maptool.setLayer(self.layer_rtss.id())
             # Rendre la toolbar active
             for widjet in self.plugin_active_actions: widjet.setEnabled(True)
         # Afficher le message
-        except: return Utils.criticalMessage(
+        except: return Utilitaire.criticalMessage(
             self.iface, "Oups! Un problème est survenu dans l'initialisation de la barre d'outil")
 
         # Définir le module de Géocodage
-        if not self.updateGeocode(): return None
+        if not self.update_module_geocodage(): return None
         # Vérifier que l'action de suivre le chainage est dans la barre d'outil
-        if not self.setRaccourciChainage(): return None
+        if not self.set_raccourci_suivi_chainage(): return None
         # Vérifier que l'action de placer des écussons est dans la barre d'outil
-        if not self.setRaccourciEcusson(): return None
+        if not self.set_raccourci_ecusson(): return None
         # Définir la police du tooltip a affihcer sur la carte
-        if not self.setTooltipStyle(): return None
+        if not self.set_tooltip_style(): return None
         # Activer l'action d'intervalle de chainage si des RTSS sont selectionnées
-        if not self.afficherActionWithSelection(self.layer_rtss.selectedFeatureIds()): return None
+        if not self.update_action_with_selection(self.layer_rtss.selectedFeatureIds()): return None
         # Set la transformation du CRS
-        if not self.updateTransformContext(): return None
+        if not self.update_transform_context(): return None
         # Définir l'icon de l'outil de création d'entitée
-        if not self.updateActionIcon(): return None
+        if not self.update_action_edition_icon(): return None
         # Load customs expressions using the plugin
-        try: self.loadCustomExpressions()
-        except: Utils.warningMessage(self.iface, "Les expressions du plugin n'ont pas pu être chargé!")
+        try: self.load_custom_expressions()
+        except: Utilitaire.warningMessage(self.iface, "Les expressions du plugin n'ont pas pu être chargé!")
         self.chx_plugin_is_active.defaultWidget().setChecked(False)
         # Indicateur que le plugin est actif
         self.plugin_is_active = True
@@ -538,85 +494,269 @@ class MtqPluginChainage:
         if self.suivi_chainage_is_connected:
             # Déconnecter le suivi du chainage
             self.tracingChainage.setChecked(False)
-            self.actionChainage(False)
+            self.action_suivre_chainage_in_map(False)
         try:
             # Déconnecter la couche des RTSS
-            self.layer_rtss.selectionChanged.disconnect(self.afficherActionWithSelection)
+            self.layer_rtss.selectionChanged.disconnect(self.update_action_with_selection)
             self.layer_rtss.willBeDeleted.disconnect(self.setPluginInactive)
-            if self.params.getValue("use_only_on_visible"): self.layer_rtss.repaintRequested.disconnect(self.updateGeocode)
-            if self.params.showContextMenu(): self.canvas.contextMenuAboutToShow.disconnect(self.populateContextMenu)
+            if self.params.getValue("use_only_on_visible"): self.layer_rtss.repaintRequested.disconnect(self.update_module_geocodage)
+            if self.params.showContextMenu(): self.canvas.contextMenuAboutToShow.disconnect(self.populate_context_menu)
         except: pass
-        if self.action_create_geometrie: self.iface.currentLayerChanged.disconnect(self.updateActionIcon)
+        if self.action_create_geometrie: self.iface.currentLayerChanged.disconnect(self.update_action_edition_icon)
         # Déconnecter le canvas
-        self.canvas.destinationCrsChanged.disconnect(self.updateTransformContext)
+        self.canvas.destinationCrsChanged.disconnect(self.update_transform_context)
 
         # Unload customs expressions using the plugin 
-        try: self.unloadCustomExpressions()
+        try: self.unload_custom_expressions()
         except: pass
 
-        # Disable current maptool if it's a custom plugin maptool
-        if self.canvas.mapTool(): 
-            if self.canvas.mapTool().action() in self.plugin_active_actions: 
-                self.canvas.mapTool().action().setChecked(False)
-                self.canvas.mapTool().deactivate()
+        # Disable all the custom plugin maptools
+        if self.maptool_add_ecusson: self.maptool_add_ecusson.deactivate()
+        if self.maptool_open_svn360: self.maptool_open_svn360.deactivate()
+        if self.maptool_open_svn: self.maptool_open_svn.deactivate()
+        if self.maptool_create_geometrie: self.maptool_create_geometrie.deactivate()
+        if self.maptool_mesurer_distance_rtss: self.maptool_mesurer_distance_rtss.deactivate()
         
         # Rendre la toolbar active
         for widjet in self.plugin_active_actions: widjet.setEnabled(False)
-        # Fermer toutes les fenêtres s'il sont ouverte
-        for dlg in self.plugin_active_dlg: dlg.close()
-
-    def unloadCustomExpressions(self):
-        if self.params.getValue("load_custom_expressions"):
-            try:
-                QgsExpression.unregisterFunction('get_rtss')
-                QgsExpression.unregisterFunction('get_rtss_formater')
-                QgsExpression.unregisterFunction('get_chainage')
-                QgsExpression.unregisterFunction('get_chainage_formater')
-                QgsExpression.unregisterFunction('get_distance_to_rtss')
-                QgsExpression.unregisterFunction('geocoder_line')
-                QgsExpression.unregisterFunction('geocoder_point')
-                QgsExpression.unregisterFunction('geocoder_polygon')
-                QgsExpression.unregisterFunction('lien_sigo')
-                QgsExpression.unregisterFunction('lien_sigo_complet')
-                QgsExpression.unregisterFunction('lien_planiactif')
-                QgsExpression.unregisterFunction('lien_planiactif_complet')
-                QgsExpression.unregisterFunction('rtss_side')
-            except: Utils.warningMessage(self.iface, "Les expressions du plugin n'ont pas pu être retiré.")
-
-    def loadCustomExpressions(self):
-        if self.params.getValue("load_custom_expressions"):
-            try:
-                QgsExpression.registerFunction(get_rtss)
-                QgsExpression.registerFunction(get_rtss_formater) 
-                QgsExpression.registerFunction(get_chainage) 
-                QgsExpression.registerFunction(get_chainage_formater) 
-                QgsExpression.registerFunction(get_distance_to_rtss)
-                QgsExpression.registerFunction(geocoder_line) 
-                QgsExpression.registerFunction(geocoder_point)
-                QgsExpression.registerFunction(geocoder_polygon)
-                QgsExpression.registerFunction(lien_sigo)
-                QgsExpression.registerFunction(lien_sigo_complet)
-                QgsExpression.registerFunction(lien_planiactif)
-                QgsExpression.registerFunction(lien_planiactif_complet)
-                QgsExpression.registerFunction(rtss_side)
-                
-            except: Utils.warningMessage(self.iface, "Les expressions du plugin n'ont pas pu être ajouté.")
-
-    def updatedSettings(self):
-        """ Permet de suivre lorsque des paramètres du plugins on été enregistrer à partir de la fenêtre des paramètres  """
         
+        # Fermer toute les fenêtres du plugin
+        for dlg in self.plugin_active_dlg:
+            if dlg is None: continue
+            # Retirer l'interface si c'est un dockwidget 
+            if isinstance(dlg, QDockWidget): self.iface.removeDockWidget(dlg)
+            dlg.close()
+            dlg.deleteLater()
+        self.plugin_active_dlg.clear()
+
+    def plugin_setting_are_updated(self):
+        """ Permet de suivre lorsque des paramètres du plugins on été enregistrer à partir de la fenêtre des paramètres  """
         # Mettre à jour le tooltip selon l'option SIGO ou PlaniActifs
         if self.params.getValue("open_sigo_plainiactif"): help_str='Ouvrir la vue courante dans PlaniActifs'
         else: help_str='Ouvrir la vue courante dans SIGO'
         self.action_open_sigo.setToolTip(help_str)
 
-    def openSIGO(self):
+    # =============================================================================
+    #                               ACTION
+    # =============================================================================
+    def open_sigo_from_map(self):
         """ Méthode qui permet d'ouvrir la vue courante dans SIGO ou Planiactif """
         if self.params.getValue("open_sigo_plainiactif"): app = PlaniActif()
         else: app = SIGO()
         app.openFromMap(self.iface)
 
-    def setLayerRTSS(self):
+    def action_suivre_chainage_in_map(self, active):
+        """
+        Bouton qui active et désactive les actions et widjets en lien avec la couche RTSS
+
+        Args: 
+            - active (bool): Determine si le bouton est activé ou désactivé  
+        """ 
+        # Vérifie si le bouton est activé et si la couche d'index 
+        if active and self.plugin_is_active:
+            self.suivi_chainage_is_connected = True
+            self.canvas.xyCoordinates.connect(self.update_chainage_in_map)
+        elif self.suivi_chainage_is_connected:
+            self.suivi_chainage_is_connected = False
+            self.canvas.xyCoordinates.disconnect(self.update_chainage_in_map)
+            # Retirer de la carte les géometries temporaire
+            if not self.params.getValue("keep_marker_suivi_chainage"):
+                self.vertex_marker_snap.hide()
+                self.vertex_marker_dir.hide()
+            self.mouse_text.hide()
+
+    def populate_context_menu(self, menu:QMenu, event:QgsMapMouseEvent):
+        """ Méthode que permet d'ajouter des options au menu du clique droit dans la carte """
+        try:
+            # Reproject le point du cursor
+            if self.need_reprojection: point = self.crs_transform.transform(event.mapPoint())
+            else: point = event.mapPoint()
+            # Get le point sur le rtss et chainage le plus proche du cursor
+            point_rtss = self.geocode.geocoderInversePoint(point)
+            feat_rtss = self.geocode.get(point_rtss.getRTSS())
+            # Définir les valeurs de RTSS/chainage
+            rtss, chainage, dist = point_rtss.getRTSS(), point_rtss.getChainage(), point_rtss.getOffset()
+        # Afficher le message d'erreur si un problème survient dans le géocodage du point du curseur
+        except Exception as e:
+            Utilitaire.warningMessage(
+                iface=self.iface,
+                message=f"Oups! Un problème est survenu dans le géocodage du point du curseur... Exception: {str(e)}",
+                subject="Menu contextuel: ")
+            return None
+        
+        # Ajouter un sous menu pour copier les informations du RTSS
+        subMenu = menu.addMenu('Copier les informations du RTSS')
+        if feat_rtss and self.params.getValue("show_copie_menu_info"):
+            # Ajouter une section au sous menu
+            subMenu.addSection("Info sur RTSS: ")
+            # Ajouter les actions de copie des valeurs
+            action_copier_chainage_fin = subMenu.addAction(
+                f'Chainage de fin ({int(feat_rtss.chainageFin())})')
+            # Connecter les actions au copie du press papier
+            if feat_rtss: action_copier_chainage_fin.triggered.connect(
+                lambda *args: QgsApplication.clipboard().setText(str(feat_rtss.chainageFin().value(precision=0))))
+        
+        if self.params.getValue("show_copie_menu_non_formater"):
+            # Ajouter une section au sous menu
+            subMenu.addSection("Valeurs: ")
+            # Ajouter les actions de copie des valeurs
+            action_copier_rtss = subMenu.addAction(
+                f'RTSS ({rtss.value()})')
+            action_copier_chainage = subMenu.addAction(
+                f'Chaînage ({chainage.value(precision=self.params.getValue("precision_chainage"))})')
+            actionTrace = subMenu.addAction(f'Copier la distance trace ({round(dist, self.params.getValue("precision_distance"))})')
+
+            action_copier_tout = subMenu.addAction(
+                f'Numéro du RTSS et chaînage ({rtss.value()} {chainage.value(precision=self.params.getValue("precision_chainage"))})')
+            action_copier_rtss.triggered.connect(
+                lambda *args: QgsApplication.clipboard().setText(rtss.value()))
+            action_copier_chainage.triggered.connect(
+                lambda *args: QgsApplication.clipboard().setText(str(chainage.value(precision=self.params.getValue("precision_chainage")))))
+            action_copier_tout.triggered.connect(
+                lambda *args: QgsApplication.clipboard().setText(f'{rtss.value()} {chainage.value(precision=self.params.getValue("precision_chainage"))}'))
+            actionTrace.triggered.connect(
+                lambda *args: QgsApplication.clipboard().setText(dist))
+            
+        if self.params.getValue("show_copie_menu_formater"):
+            # Ajouter une section au sous menu
+            subMenu.addSection("Valeurs formatté: ")
+            # Ajouter les actions de copie des valeurs formatté
+            action_copier_rtss_formater = subMenu.addAction(
+                f'RTSS ({rtss.valueFormater()})')
+            action_copier_rtss_formater.triggered.connect(
+                lambda *args: QgsApplication.clipboard().setText(rtss.valueFormater()))
+            
+            action_copier_chainage_formater = subMenu.addAction(
+                f'Chaînage ({chainage.valueFormater(precision=self.params.getValue("precision_chainage"))})')
+            action_copier_chainage_formater.triggered.connect(
+                lambda *args: QgsApplication.clipboard().setText(chainage.valueFormater(precision=self.params.getValue("precision_chainage"))))
+            
+            action_copier_tout_formater = subMenu.addAction(
+                f'RTSS et chaînage ({rtss.valueFormater()} {chainage.valueFormater(precision=self.params.getValue("precision_chainage"))})')
+            action_copier_tout_formater.triggered.connect(
+                lambda *args: QgsApplication.clipboard().setText(f'{rtss.valueFormater()} {chainage.valueFormater(precision=self.params.getValue("precision_chainage"))}'))
+     
+    def zoom_to_location(self, rtss, chainage=None):
+        """
+        Zoom sur les entitées de la couche du ComboBox dont leur valeur pour le
+        champ de recherche configurer est égale à la valeur rentrer dans le LineEdit. 
+        """  
+        try:
+            flash_geom = []
+            extent = QgsRectangle()
+            chainage = Chainage.verifyFormatChainage(chainage)
+
+            if rtss == "" and chainage is None:
+                return Utilitaire.InfoMessage(self.iface, "Aucun RTSS ni chainage n'est spécifié!", temps=1)
+            
+            # Vérifier si l'option de créer un point lors de la recherche par chainage est actif
+            add_to_layer_chainage = self.params.getValue("use_layer_recherche_chainage") and chainage is not None
+            if add_to_layer_chainage:
+                # Définir la couche
+                layer_chainage = PluginTemporaryLayer.createLayerChainage(self.layer_rtss.crs().authid())
+                # Définir les champs de la couche
+                index_field = {field.name(): i for i, field in enumerate(layer_chainage.fields())}
+                field_rtss_idx = index_field.get(self.params.getValue("layer_chainage_field_rtss"), None)
+                field_chainage_idx = index_field.get(self.params.getValue("layer_chainage_field_chainage"), None)
+                field_chainage_formater_idx = index_field.get(self.params.getValue("layer_chainage_field_chainage_formater"), None)
+                # Liste des entitées chainage à ajouter
+                feats_chainage = []
+
+            # Parcourir les objets featRTSS pour le numéro de route cherché
+            for feat_rtss in self.geocode.getRTSSFromText(rtss):
+                # Zoom sur le RTSS ou une partie dépendament du chainage
+                if chainage is None:
+                    extent.combineExtentWith(feat_rtss.geometry().boundingBox()) 
+                    flash_geom.append(feat_rtss.geometry())
+                else:
+                    # Skip les chainages si il s'on plus grand que la longueur du rtss
+                    if feat_rtss.chainageFin() < chainage: continue
+                    # Portion du RTSS autour du chainage
+                    geom = feat_rtss.geocoderPointFromChainage(chainage)
+                    flash_geom.append(geom)
+                    extent.combineExtentWith(geom.buffer(100, 5).boundingBox())
+                    # Ajouter le point au chainage recherché si l'option est actif
+                    if add_to_layer_chainage: 
+                        # Créer les attributs du points
+                        if field_rtss_idx is None or field_chainage_idx is None or field_chainage_formater_idx is None: att = {}
+                        else: att = {
+                            field_rtss_idx: feat_rtss.getRTSS().value(),
+                            field_chainage_idx: int(Chainage(chainage)),
+                            field_chainage_formater_idx: Chainage(chainage).valueFormater()}
+                        # Ajouter l'entitée chainage à la liste
+                        feats_chainage.append(QgsVectorLayerUtils.createFeature(layer_chainage, geom, att))
+
+        # Afficher le message
+        except Exception as e: return Utilitaire.warningMessage(self.iface, f"Oups! Un problème est survenu avec la recherche... {str(e)}")
+        
+        # Vérifier si l'option de créer un point est actif
+        if add_to_layer_chainage:
+            try:
+                # Mettre la couche en edition
+                if not layer_chainage.isEditable(): layer_chainage.startEditing()
+                layer_chainage.addFeatures(feats_chainage)
+            # Afficher le message
+            except: Utilitaire.warningMessage(self.iface, "Oups! Un problème est survenu la couche des points de chainages...")
+        
+        try:
+            if flash_geom:
+                # Vérifier si le bounding box doit être reprojeté
+                if self.need_reprojection: extent = self.crs_reverse_transform.transform(extent)
+                # Déplacer la carte sur le bounding box du RTSS
+                self.canvas.zoomToFeatureExtent(extent)
+                # Raffraichir la carte
+                self.canvas.refresh()
+                # Faire clignoter les entitées resultants 
+                self.canvas.flashGeometries(flash_geom, self.geocode.getCrs(), flashes=3, duration=500)
+            else:
+                return Utilitaire.InfoMessage(self.iface, "Aucunes localisations trouvées!", temps=1)
+        # Afficher le message
+        except: return Utilitaire.warningMessage(self.iface, "Oups! Un problème est survenu avec le repérange dans la carte...")
+
+    # =============================================================================
+    #                               SETTER
+    # =============================================================================
+    def set_raccourci_suivi_chainage(self):
+        """
+        Permet de définir le raccourci de suivi du chainage selon les paramètres du plugin
+
+        Returns:
+            bool: Renvoie si le raccourci a été défini correctement 
+        """
+        try:
+            # Vérifier que l'action de suivre le chainage est dans la barre d'outil
+            if self.tracingChainage and self.params.getValue("use_raccourcis_chainage"):
+                shortcut_key = self.params.getValue("raccourcis_clavier")
+                if shortcut_key: self.tracingChainage.setShortcut(QKeySequence(shortcut_key))
+                else: self.tracingChainage.setShortcut("")
+            return True
+        except: Utilitaire.criticalMessage(
+            iface=self.iface,
+            message="Oups! Un problème est survenu avec le raccourci de suivi du chainage...",
+            subject="Set Raccourci: ")
+        return False
+
+    def set_raccourci_ecusson(self):
+        """
+        Permet de définir le raccourci de placement d'écussons selon les paramètres du plugin
+
+        Returns:
+            bool: Renvoie si le raccourci a été défini correctement 
+        """
+        try:
+            # Vérifier que l'action de placer des écussons est dans la barre d'outil
+            if self.action_add_ecusson and self.params.getValue("use_raccourcis_ecusson"):
+                shortcut_key = self.params.getValue("raccourcis_clavier_ecusson")
+                if shortcut_key: self.action_add_ecusson.setShortcut(QKeySequence(shortcut_key))
+                else: self.action_add_ecusson.setShortcut("")
+            return True
+        except: Utilitaire.criticalMessage(
+            iface=self.iface,
+            message="Oups! Un problème est survenu avec le raccourci de placement d'écussons...",
+            subject="Set Raccourci: ")
+        return False
+
+    def set_current_layer_rtss(self):
         try:
             # Initialiser la référence du RTSS
             self.layer_rtss = validateLayer(
@@ -629,14 +769,14 @@ class MtqPluginChainage:
             
             # Vérifier la projection de la couche pour qu'elle soit projeter
             if self.layer_rtss.crs().isGeographic():
-                Utils.criticalMessage(
+                Utilitaire.criticalMessage(
                     iface=self.iface,
                     message="Attention! La couche des RTSS doit être dans un système de coordonnée projeté.",
                     subject="CRS des RTSS : ")
                 return False
             # Vérifier la projection de la couche pour qu'elle soit valide
             if not self.layer_rtss.crs().isValid():
-                Utils.criticalMessage(
+                Utilitaire.criticalMessage(
                     iface=self.iface,
                     message=f"Attention! Le CRS de la couche des RTSS n'est pas valide: {str(self.layer_rtss.crs())}",
                     subject="CRS des RTSS : ")
@@ -646,38 +786,26 @@ class MtqPluginChainage:
         
         # Afficher le message
         except Exception as e: 
-            Utils.criticalMessage(
+            Utilitaire.criticalMessage(
                 iface=self.iface,
                 message=f"Oups! Un problème est survenu avec la recherche de la couche des RTSS dans le projet... Exception: {str(e)}",
                 subject="Couche RTSS: ")
             return False
     
-    def setTooltipStyle(self):
+    def set_tooltip_style(self):
         """ Permet de définir la police et la couleur tu tooltip dans la carte """
         try:
             # Définir la police du tooltip a affihcer sur la carte
             self.mouse_text.setFont(self.params.getValue("font_on_map"))
             self.html_tooltip = '<p style="color:%s"><i>{}</i></p>' % self.params.getValue("color_font_on_map")
             return True
-        except: Utils.warningMessage(
+        except: Utilitaire.warningMessage(
             iface=self.iface,
             message="Oups! Un problème est survenu dans la définition du tooltip dans la carte",
             subject="Tooltip style: ")
         return False
 
-    def getModuleGeocodage(self):
-        """ Permet de retourner directement l'objet Geocodage """
-        if self.plugin_is_active: return self.geocode
-        # Afficher le message qu'il y a un probleme avec le retour du module de Geocodage
-        return Utils.warningMessage(self.iface, "Le plugin n'est pas actif! Aucun module de geocodage n'est défini")
-    
-    def getCopyModuleGeocodage(self):
-        """ Permet de retourner une copy de l'objet Geocodage """
-        if self.plugin_is_active: return copy.deepcopy(self.geocode)
-        # Afficher le message qu'il y a un probleme avec le retour du module de Geocodage
-        return Utils.warningMessage(self.iface, "Le plugin n'est pas actif! Aucun module de geocodage n'est défini")
-
-    def setRtssCompleter(self):
+    def set_rtss_completer(self):
         """ Permet de définir le CompleterRTSS pour la barre de recherche de RTSS """
         try:
             # Créer le completer
@@ -689,80 +817,132 @@ class MtqPluginChainage:
             self.txt_rtss.setCompleter(completer)
         except Exception as error:
             # Afficher le message qu'il y a un probleme avec le CompleterRTSS
-            Utils.warningMessage(self.iface, str(error), subject="Attention!: ")  
-    
-    def actionChainage(self, active):
+            Utilitaire.warningMessage(self.iface, str(error), subject="Attention!: ")  
+        
+    # =============================================================================
+    #                               UPDATE
+    # =============================================================================
+    def update_action_with_selection(self, ids):
         """
-        Bouton qui active et désactive les actions et widjets en lien avec la couche RTSS
-
-        Args: 
-            - active (bool): Determine si le bouton est activé ou désactivé  
-        """ 
-        # Vérifie si le bouton est activé et si la couche d'index 
-        if active and self.plugin_is_active:
-            self.suivi_chainage_is_connected = True
-            self.canvas.xyCoordinates.connect(self.updateSuiviDuChainage)
-        elif self.suivi_chainage_is_connected:
-            self.suivi_chainage_is_connected = False
-            self.canvas.xyCoordinates.disconnect(self.updateSuiviDuChainage)
-            # Retirer de la carte les géometries temporaire
-            if not self.params.getValue("keep_marker_suivi_chainage"):
-                self.vertex_marker_snap.hide()
-                self.vertex_marker_dir.hide()
-            self.mouse_text.hide()
-    
-    def setReseauSegementation(self):
-        """ Permet de définir le module du réseau segmenté à partir de la tache terminer """
-        self.reseau_context = self.task_generate_reseau.getReseau()
-        del self.task_generate_reseau
-        Utils.succesMessage(self.iface, "Le réseau a été généré avec succès!", subject="Réseau segmentation linéaire: ")
-
-    def generateContextLayerIndex(self):
-        """ Permet de créer et exécuter la tache de génération du réseau segmenté """
+        Méthode qui contrôle l'activation de l'outil "Afficher le chainage".
+        Elle est connectée au changement de selection de la couche des RTSS.
+        
+        Entrée:
+            - ids (list) = Les ids des entitées selectionnées
+        """
         try:
-            field_value = self.params.getValue("field_context_value")
-            field_rtss = self.params.getValue("field_context_route")
-            layer_name = self.params.getValue("context_layer")
-            # Valider si la couche de context est valide
-            layer_context = validateLayer(layer_name, fields_name=[field_value], geom_type=1)
-            # Retourner False si la couche de context n'est pas valide
-            if layer_context is None: return False
-            # Définir le champs des numéros de routes
-            if not validateLayer(layer_name, fields_name=[field_value, field_rtss], geom_type=1) is None:
-                field_rtss = [field_rtss]
-            else: field_rtss = []
-            # Créer la tâche
-            self.task_generate_reseau = TaskGenerateReseauSegementation(
-                geocode=self.geocode,
-                layer_context=layer_context,
-                field_value=field_value,
-                field_rtss=field_rtss,
-                interval=self.params.getValue("intervalle_interpolation"),
-                dist_max=self.params.getValue("dist_interpolation"))
-            self.task_generate_reseau.taskCompleted.connect(self.setReseauSegementation)
-            QgsApplication.taskManager().addTask(self.task_generate_reseau)
-            Utils.InfoMessage(self.iface, "Débuter la tâche de génération du réseau...", subject="Réseau segmentation linéaire: ")
-        except Exception as error:
-            Utils.criticalMessage(
+            # Si des entitées sont selectionnées, l'outil peut être utilisé
+            for action in self.actions_selection_rtss: action.setEnabled(bool(ids))
+            return True
+        except: 
+            Utilitaire.warningMessage(
                 iface=self.iface,
-                message=f"Oups! Un problème est survenu en créant le module du réseau de segmentation linéaire pour la couche de context : {error}",
-                subject="Réseau segmentation linéaire: ")
-            return False
+                message="Oups! Un problème est survenu en allant chercher les features des RTSS",
+                subject="Module Géocodage: ")
+        return False
 
-    def deleteContextLayerIndex(self):
-        if self.reseau_context.isEmpty(): return None
-        self.reseau_context.clear()
-        Utils.succesMessage(self.iface, "Le réseau à été supprimer", subject="Réseau segmentation linéaire: ")
-
-    def getElementFromReseau(self, point_rtss:PointRTSS):
-        if self.reseau_context.isEmpty(): return None
+    def update_action_edition_icon(self):
+        if self.action_create_geometrie is None: return True
         try:
-            elems = self.reseau_context.getElementsFromPointRTSS(point_rtss)
-            if elems != []: return elems[0].getAttribut(self.params.getValue("field_context_value"))
-        except: pass
-        return None
+            self.action_create_geometrie.setEnabled(False)
+            layer = self.iface.activeLayer()
+            if layer:
+                # Only for vector layers.
+                if layer.type() == 0:
+                    # Only for line and points
+                    if layer.geometryType() in (0, 1, 2):
+                        if layer.isEditable(): self.action_create_geometrie.setEnabled(True)
+                        #if self.tool_create_feat.isActive(): self.tool_create_feat.updateEditingLayer(layer)
+                        # disconnect, will be reconnected
+                        try: layer.editingStarted.disconnect(self.update_action_edition_icon) 
+                        except: pass
+                        # when it becomes active layer again
+                        try: layer.editingStopped.disconnect(self.update_action_edition_icon) 
+                        except: pass
+                        layer.editingStarted.connect(self.update_action_edition_icon)
+                        layer.editingStopped.connect(self.update_action_edition_icon)
+                        # Change icon
+                        if layer.geometryType() == 0: self.action_create_geometrie.setIcon(self.params.getIcon("create_point"))
+                        elif layer.geometryType() == 1: self.action_create_geometrie.setIcon(self.params.getIcon("create_line"))
+                        elif layer.geometryType() == 2: self.action_create_geometrie.setIcon(self.params.getIcon("create_polygon"))
+            return True
+        except Exception as e: 
+            Utilitaire.warningMessage(
+                iface=self.iface,
+                message="Oups! Un problème est survenue avec l'outil de création d'entitées",
+                subject="Update create feature: ")
+        return False
+    
+    def update_module_geocodage(self):
+        try:
+            # Aller chercher seulement les entités visible si l'option est choisi
+            if self.params.getValue("use_only_on_visible"): features = visible_symbologie_features(self.layer_rtss)
+            # Sinon aller chercher toutes les entitées de la couche
+            else: features = self.layer_rtss.getFeatures()
+        except: 
+            Utilitaire.criticalMessage(
+                iface=self.iface,
+                message="Oups! Un problème est survenu en allant chercher les features des RTSS",
+                subject="Module Géocodage: ")
+            return False
+        try:
+            # Liste des champs de la couche des RTSS
+            fields_name = [field.name() for field in self.layer_rtss.fields()]
+            # Vérifier si la couche des RTSS à un champ pour le chainage de début 
+            field_chainage_debut = self.params.getValue("field_chainage_debut")
+            if not field_chainage_debut in fields_name: field_chainage_debut = None
+            # Vérifier si la couche des RTSS à un champ pour la classification fonctionnel 
+            field_class_fonct = self.params.getValue("field_classification")
+            if not field_class_fonct in fields_name: field_class_fonct = None
 
-    def updateSuiviDuChainage(self, point_on_map:QgsPointXY):
+            # Mettre à jour la référence des RTSS du module de géocodage 
+            self.geocode.updateRTSS(
+                features,
+                self.layer_rtss.crs(),
+                self.params.getValue("field_num_rtss"), 
+                self.params.getValue("field_chainage_fin"),
+                nom_champ_chainage_d=field_chainage_debut,
+                nom_champ_classification=field_class_fonct)
+            # Définir la précision
+            self.geocode.setPrecision(self.params.getValue("precision_chainage"))
+            
+        except Exception as error:
+            Utilitaire.criticalMessage(
+                iface=self.iface,
+                message="Oups! Un problème est survenu en créant le module de Géocodage",
+                subject="Module Géocodage: ")
+            return False
+        
+        # Redéfinir le QCompleter
+        try: self.set_rtss_completer()
+        except: 
+            Utilitaire.criticalMessage(
+                iface=self.iface,
+                message="Oups! Un problème est survenu en définisant le QCompleter avec la liste des RTSS",
+                subject="Module Géocodage: ")
+            return False
+        return True
+    
+    def update_transform_context(self):
+        """ Méthode qui suis les modifications de la projection de la carte """
+        try:
+            # Set le CRS de la carte
+            map_crs = QgsProject.instance().crs()
+            rtss_crs = self.layer_rtss.crs()
+            self.need_reprojection = map_crs != rtss_crs
+            # Set la class QgsCoordinateTransform qui permet de faire la projection entre 2 CRS
+            # Carte => Couche RTSS
+            self.crs_transform = QgsCoordinateTransform(map_crs, rtss_crs, QgsProject.instance())
+            # Couche RTSS => Carte
+            self.crs_reverse_transform = QgsCoordinateTransform(rtss_crs, map_crs, QgsProject.instance())
+            return True
+        except: Utilitaire.warningMessage(
+            iface=self.iface,
+            message="Oups! Un problème est survenue avec la transformation du CRS",
+            subject="Update transform context")
+        return False
+
+    def update_chainage_in_map(self, point_on_map:QgsPointXY):
         try:
             message = "Oups! Un problème est survenu dans la reprojection..."
             # Reproject le point du cursor
@@ -808,12 +988,10 @@ class MtqPluginChainage:
             number_format = "{:.%if} m" % (precision if precision >= 0 else 0)
             dist = number_format.format(round(point_rtss.getOffset(), precision))
             
-            val_context = self.getElementFromReseau(point_rtss)
             # Liste des textes possible à afficher sur la carte
             text_a_afficher = [["show_rtss_on_map", num_rtss],
-                               ["show_chainage_on_map", chainage],
-                               ["show_distance_on_map", dist],
-                               ["show_context_on_map", val_context]]
+                                ["show_chainage_on_map", chainage],
+                                ["show_distance_on_map", dist]]
             # Liste des textes à afficher sur la carte selon les paramètres
             text_a_afficher = [str(val) for param_name, val in text_a_afficher if self.params.getValue(param_name) and val != None]
             # Vérifier s'il y a des text à afficher
@@ -823,7 +1001,7 @@ class MtqPluginChainage:
                 # Postion du chainage sur la carte en pixel
                 pos = self.canvas.getCoordinateTransform().transform(point_on_rtss)
                 # Calculer la position X, Y du text
-                x, y = getToolTipPosition(pos, text_a_afficher, angle)
+                x, y = self.get_tooltip_position(pos, text_a_afficher, angle)
                 # Placer le text avec un offset
                 self.mouse_text.setPos(x, y)
                 # Afficher le text sur la carte
@@ -831,317 +1009,138 @@ class MtqPluginChainage:
             # Sinon cacher le text
             else: self.mouse_text.hide()
         except:
-            # Indiquer à l'utilisateur que l'entité à bien été ajouter
-            widget = self.iface.messageBar().createMessage(message)
-            # Afficher le message
-            self.iface.messageBar().pushWidget(widget, Qgis.Warning, duration=3)
+            Utilitaire.warningMessage(self.iface, message, temps=3)
             self.tracingChainage.trigger()
             num_rtss, chainage = '', ''
             
         # Actualiser les valeurs dans la barre d'outils
-        self.txt_chainage.setText(chainage)
-        self.txt_rtss.setText(num_rtss)
-             
-    def populateContextMenu(self, menu:QMenu, event:QgsMapMouseEvent):
-        """
-        Méthode que permet d'ajouter des options au menu du clique droit dans la carte
-        """
-        # Reproject le point du cursor
-        if self.need_reprojection: point = self.crs_transform.transform(event.mapPoint())
-        else: point = event.mapPoint()
-        # Get le point sur le rtss et chainage le plus proche du cursor
-        point_rtss = self.geocode.geocoderInversePoint(point)
-        feat_rtss = self.geocode.get(point_rtss.getRTSS())
-        # Définir les valeurs de RTSS/chainage
-        rtss, chainage, dist = point_rtss.getRTSS(), point_rtss.getChainage(), point_rtss.getOffset()
-        # Ajouter un sous menu pour copier les informations du RTSS
-        subMenu = menu.addMenu('Copier les informations du RTSS')
+        self.txt_chainage.setText(str(chainage))
+        self.txt_rtss.setText(str(num_rtss))
 
-        if feat_rtss and self.params.getValue("show_copie_menu_info"):
-            # Ajouter une section au sous menu
-            subMenu.addSection("Info sur RTSS: ")
-            # Ajouter les actions de copie des valeurs
-            action_copier_chainage_fin = subMenu.addAction(
-                f'Chainage de fin ({feat_rtss.chainageFin()})')
-            # Connecter les actions au copie du press papier
-            if feat_rtss: action_copier_chainage_fin.triggered.connect(
-                lambda *args: QgsApplication.clipboard().setText(str(feat_rtss.chainageFin())))
+    # =============================================================================
+    #                               INTERFACES
+    # =============================================================================
+    def load_interface_parametre(self):
+        if self.dlg_params is None:
+            self.dlg_params = fenetreParametre(self.iface)
+            self.dlg_params.plugin_actif.connect(self.setPluginActive)
+            self.dlg_params.plugin_inactif.connect(self.setPluginInactive)
+            self.dlg_params.parametre_updated.connect(self.plugin_setting_are_updated)
+
+        self.dlg_params.setInterfaceActive()
+    
+    def load_interface_interval_chainage(self):
+        # Instance de la fenêtre
+        dlg_interval_chainage = fenetreSelectionInterval(self.iface, self.geocode, self.layer_rtss)
+        self.plugin_active_dlg.append(dlg_interval_chainage)
+
+        dlg_interval_chainage.setInterfaceActive()
+
+    def load_interface_transect(self):
+        # Instance de la fenêtre
+        dlg_transect = fenetreTransect(self.iface, self.geocode, self.layer_rtss)
+        self.plugin_active_dlg.append(dlg_transect)
+
+        dlg_transect.setInterfaceActive()
+
+    def load_interface_atlas(self):
+        # Instance de la fenêtre
+        dlg_atlas = fenetreCreateAtlas(self.iface, self.geocode, self.layer_rtss)
+        self.plugin_active_dlg.append(dlg_atlas)
+
+        dlg_atlas.setInterfaceActive()
+
+    # =============================================================================
+    #                               MAPTOOLS
+    # =============================================================================
+    def set_maptool_ecusson(self):
+        self.maptool_add_ecusson = MaptoolNewEcusson(self.iface, self.geocode, self.layer_rtss)
+        # Définir l'action de l'outils
+        self.maptool_add_ecusson.setAction(self.action_add_ecusson)
+        self.iface.mapCanvas().setMapTool(self.maptool_add_ecusson)
+
+    def set_maptool_svn360(self):
+        self.maptool_open_svn360 = MaptoolOpenSVN360(self.iface, self.geocode, self.layer_rtss)
+        # Définir l'action de l'outils
+        self.maptool_open_svn360.setAction(self.action_open_svn360)
+        self.iface.mapCanvas().setMapTool(self.maptool_open_svn360)
+
+    def set_maptool_svn(self):
+        self.maptool_open_svn = MaptoolOpenSVN(self.iface, self.geocode, self.layer_rtss)
+        # Définir l'action de l'outils
+        self.maptool_open_svn.setAction(self.action_open_svn)
+        self.iface.mapCanvas().setMapTool(self.maptool_open_svn)
+
+    def set_maptool_create_geometrie(self):
+        self.maptool_create_geometrie = MaptoolCreerGeometry(self.iface, self.geocode, self.layer_rtss)
+        # Définir l'action de l'outils
+        self.maptool_create_geometrie.setAction(self.action_create_geometrie)
+        self.iface.mapCanvas().setMapTool(self.maptool_create_geometrie)
+
+    def set_maptool_mesurer_distance_rtss(self):
+        self.maptool_mesurer_distance_rtss = MaptoolLongueurRTSS(self.iface, self.geocode, self.layer_rtss, self.txt_distance)
+        # Définir l'action de l'outils
+        self.maptool_mesurer_distance_rtss.setAction(self.action_mesurer_distance_rtss)
+        self.iface.mapCanvas().setMapTool(self.maptool_mesurer_distance_rtss)
         
-        if self.params.getValue("show_copie_menu_non_formater"):
-            # Ajouter une section au sous menu
-            subMenu.addSection("Valeurs: ")
-            # Ajouter les actions de copie des valeurs
-            action_copier_rtss = subMenu.addAction(
-                f'RTSS ({rtss.value()})')
-            action_copier_chainage = subMenu.addAction(
-                f'Chaînage ({chainage.value(precision=self.params.getValue("precision_chainage"))})')
-            actionTrace = subMenu.addAction(f'Copier la distance trace ({round(dist, self.params.getValue("precision_distance"))})')
+    # =============================================================================
+    #                               EXPRESSION
+    # =============================================================================
+    def unload_custom_expressions(self):
+        try:
+            for name in self.registered_expressions: QgsExpression.unregisterFunction(name)
+            self.registered_expressions.clear()
+        except: Utilitaire.warningMessage(self.iface, "Les expressions du plugin n'ont pas pu être retiré.")
 
-            action_copier_tout = subMenu.addAction(
-                f'Numéro du RTSS et chaînage ({rtss.value()} {chainage.value(precision=self.params.getValue("precision_chainage"))})')
-            action_copier_rtss.triggered.connect(
-                lambda *args: QgsApplication.clipboard().setText(rtss.value()))
-            action_copier_chainage.triggered.connect(
-                lambda *args: QgsApplication.clipboard().setText(str(chainage.value(precision=self.params.getValue("precision_chainage")))))
-            action_copier_tout.triggered.connect(
-                lambda *args: QgsApplication.clipboard().setText(f'{rtss.value()} {chainage.value(precision=self.params.getValue("precision_chainage"))}'))
-            actionTrace.triggered.connect(
-                lambda *args: QgsApplication.clipboard().setText(dist))
-            
-        if self.params.getValue("show_copie_menu_formater"):
-            # Ajouter une section au sous menu
-            subMenu.addSection("Valeurs formatté: ")
-            # Ajouter les actions de copie des valeurs formatté
-            action_copier_rtss_formater = subMenu.addAction(
-                f'RTSS ({rtss.valueFormater()})')
-            action_copier_rtss_formater.triggered.connect(
-                lambda *args: QgsApplication.clipboard().setText(rtss.valueFormater()))
-            
-            action_copier_chainage_formater = subMenu.addAction(
-                f'Chaînage ({chainage.valueFormater(precision=self.params.getValue("precision_chainage"))})')
-            action_copier_chainage_formater.triggered.connect(
-                lambda *args: QgsApplication.clipboard().setText(chainage.valueFormater(precision=self.params.getValue("precision_chainage"))))
-            
-            action_copier_tout_formater = subMenu.addAction(
-                f'RTSS et chaînage ({rtss.valueFormater()} {chainage.valueFormater(precision=self.params.getValue("precision_chainage"))})')
-            action_copier_tout_formater.triggered.connect(
-                lambda *args: QgsApplication.clipboard().setText(f'{rtss.valueFormater()} {chainage.valueFormater(precision=self.params.getValue("precision_chainage"))}'))
-            
-    def setRaccourciChainage(self):
+    def load_custom_expressions(self):
+        try:
+            if not self.params.getValue("load_custom_expressions"): return
+
+            for expression in CUSTOM_EXPRESSIONS:
+                if QgsExpression.isFunctionName(expression.name()): continue
+                if QgsExpression.registerFunction(expression): self.registered_expressions.add(expression.name())
+                else: Utilitaire.warningMessage(self.iface, f"Impossible de charger l'expression: {expression.name()}.", temps=3)
+        
+        except: Utilitaire.warningMessage(self.iface, "Les expressions du plugin n'ont pas pu être ajouté.")
+
+    # =============================================================================
+    #                               GET MODULES
+    # =============================================================================
+    def getModuleGeocodage(self):
+        """ Permet de retourner directement l'objet Geocodage """
+        if self.plugin_is_active: return self.geocode
+        # Afficher le message qu'il y a un probleme avec le retour du module de Geocodage
+        return Utilitaire.warningMessage(self.iface, "Le plugin n'est pas actif! Aucun module de geocodage n'est défini")
+    
+    def getCopyModuleGeocodage(self):
+        """ Permet de retourner une copy de l'objet Geocodage """
+        if self.plugin_is_active: return copy.deepcopy(self.geocode)
+        # Afficher le message qu'il y a un probleme avec le retour du module de Geocodage
+        return Utilitaire.warningMessage(self.iface, "Le plugin n'est pas actif! Aucun module de geocodage n'est défini")
+
+    # =============================================================================
+    #                               FUNCTIONS
+    # =============================================================================
+    @staticmethod
+    def get_tooltip_position(mouse_point, text_a_afficher, angle):
         """
-        Permet de définir le raccourci de suivi du chainage selon les paramètres du plugin
+        Fonction qui permet de retourner la postion du ToolTip dans la carte
+        selon la taille du texte et l'angle de la route
+
+        Args:
+            mouse_point (QPoint): La position de la souris
+            text_a_afficher (str): Le text du tooltip
+            angle (real): L'angle du RTSS
 
         Returns:
-            bool: Renvoie si le raccourci a été défini correctement 
+            list: liste du X et Y de la position de la souris
         """
-        try:
-            # Vérifier que l'action de suivre le chainage est dans la barre d'outil
-            if self.tracingChainage and self.params.getValue("use_raccourcis_chainage"):
-                shortcut_key = self.params.getValue("raccourcis_clavier")
-                if shortcut_key: self.tracingChainage.setShortcut(QKeySequence(shortcut_key))
-                else: self.tracingChainage.setShortcut("")
-            return True
-        except: Utils.criticalMessage(
-            iface=self.iface,
-            message="Oups! Un problème est survenu avec le raccourci de suivi du chainage...",
-            subject="Set Raccourci: ")
-        return False
-
-    def setRaccourciEcusson(self):
-        """
-        Permet de définir le raccourci de placement d'écussons selon les paramètres du plugin
-
-        Returns:
-            bool: Renvoie si le raccourci a été défini correctement 
-        """
-        try:
-            # Vérifier que l'action de placer des écussons est dans la barre d'outil
-            if self.action_add_ecusson and self.params.getValue("use_raccourcis_ecusson"):
-                shortcut_key = self.params.getValue("raccourcis_clavier_ecusson")
-                if shortcut_key: self.action_add_ecusson.setShortcut(QKeySequence(shortcut_key))
-                else: self.action_add_ecusson.setShortcut("")
-            return True
-        except: Utils.criticalMessage(
-            iface=self.iface,
-            message="Oups! Un problème est survenu avec le raccourci de placement d'écussons...",
-            subject="Set Raccourci: ")
-        return False
-
-    def afficherActionWithSelection(self, ids):
-        """
-        Méthode qui contrôle l'activation de l'outil "Afficher le chainage".
-        Elle est connectée au changement de selection de la couche des RTSS.
-        
-        Entrée:
-            - ids (list) = Les ids des entitées selectionnées
-        """
-        try:
-            # Si des entitées sont selectionnées, l'outil peut être utilisé
-            for action in self.actions_selection_rtss: action.setEnabled(bool(ids))
-            return True
-        except: 
-            Utils.warningMessage(
-                iface=self.iface,
-                message="Oups! Un problème est survenu en allant chercher les features des RTSS",
-                subject="Module Géocodage: ")
-        return False
-
-    def updateActionIcon(self):
-        if self.action_create_geometrie is None: return True
-        try:
-            self.action_create_geometrie.setEnabled(False)
-            layer = self.iface.activeLayer()
-            if layer:
-                # Only for vector layers.
-                if layer.type() == 0:
-                    # Only for line and points
-                    if layer.geometryType() in (0, 1, 2):
-                        if layer.isEditable(): self.action_create_geometrie.setEnabled(True)
-                        #if self.tool_create_feat.isActive(): self.tool_create_feat.updateEditingLayer(layer)
-                        # disconnect, will be reconnected
-                        try: layer.editingStarted.disconnect(self.updateActionIcon) 
-                        except: pass
-                        # when it becomes active layer again
-                        try: layer.editingStopped.disconnect(self.updateActionIcon) 
-                        except: pass
-                        layer.editingStarted.connect(self.updateActionIcon)
-                        layer.editingStopped.connect(self.updateActionIcon)
-                        # Change icon
-                        if layer.geometryType() == 0: self.action_create_geometrie.setIcon(self.params.getIcon("create_point"))
-                        elif layer.geometryType() == 1: self.action_create_geometrie.setIcon(self.params.getIcon("create_line"))
-                        elif layer.geometryType() == 2: self.action_create_geometrie.setIcon(self.params.getIcon("create_polygon"))
-            return True
-        except Exception as e: 
-            Utils.warningMessage(
-                iface=self.iface,
-                message="Oups! Un problème est survenue avec l'outil de création d'entitées",
-                subject="Update create feature: ")
-        return False
-    
-    def updateGeocode(self):
-        try:
-            # Aller chercher seulement les entités visible si l'option est choisi
-            if self.params.getValue("use_only_on_visible"): features = getVisibleFeatures(self.layer_rtss)
-            # Sinon aller chercher toutes les entitées de la couche
-            else: features = self.layer_rtss.getFeatures()
-        except: 
-            Utils.criticalMessage(
-                iface=self.iface,
-                message="Oups! Un problème est survenu en allant chercher les features des RTSS",
-                subject="Module Géocodage: ")
-            return False
-        try:
-            # Liste des champs de la couche des RTSS
-            fields_name = [field.name() for field in self.layer_rtss.fields()]
-            # Vérifier si la couche des RTSS à un champ pour le chainage de début 
-            field_chainage_debut = self.params.getValue("field_chainage_debut")
-            if not field_chainage_debut in fields_name: field_chainage_debut = None
-            # Vérifier si la couche des RTSS à un champ pour la classification fonctionnel 
-            field_class_fonct = self.params.getValue("field_classification")
-            if not field_class_fonct in fields_name: field_class_fonct = None
-
-            # Mettre à jour la référence des RTSS du module de géocodage 
-            self.geocode.updateRTSS(
-                features,
-                self.layer_rtss.crs(),
-                self.params.getValue("field_num_rtss"), 
-                self.params.getValue("field_chainage_fin"),
-                nom_champ_chainage_d=field_chainage_debut,
-                nom_champ_classification=field_class_fonct)
-            # Définir la précision
-            self.geocode.setPrecision(self.params.getValue("precision_chainage"))
+        if angle >= 180: angle -= 180
+        if angle > 90:
+            x = mouse_point.x() + 8
+            y = mouse_point.y() - len(text_a_afficher) * 20
+        else:
+            x = mouse_point.x() + 8
+            y = mouse_point.y() + len(text_a_afficher)
             
-        except Exception as error:
-            Utils.criticalMessage(
-                iface=self.iface,
-                message="Oups! Un problème est survenu en créant le module de Géocodage",
-                subject="Module Géocodage: ")
-            return False
-        
-        # Redéfinir le QCompleter
-        try: self.setRtssCompleter()
-        except: 
-            Utils.criticalMessage(
-                iface=self.iface,
-                message="Oups! Un problème est survenu en définisant le QCompleter avec la liste des RTSS",
-                subject="Module Géocodage: ")
-            return False
-        return True
-    
-    def updateTransformContext(self):
-        """ Méthode qui suis les modifications de la projection de la carte """
-        try:
-            # Set le CRS de la carte
-            map_crs = QgsProject.instance().crs()
-            rtss_crs = self.layer_rtss.crs()
-            self.need_reprojection = map_crs != rtss_crs
-            # Set la class QgsCoordinateTransform qui permet de faire la projection entre 2 CRS
-            # Carte => Couche RTSS
-            self.crs_transform = QgsCoordinateTransform(map_crs, rtss_crs, QgsProject.instance())
-            # Couche RTSS => Carte
-            self.crs_reverse_transform = QgsCoordinateTransform(rtss_crs, map_crs, QgsProject.instance())
-            return True
-        except: Utils.warningMessage(
-            iface=self.iface,
-            message="Oups! Un problème est survenue avec la transformation du CRS",
-            subject="Update transform context")
-        return False
-
-    def zoomToFeat(self, use_chainage=None):
-        """
-        Zoom sur les entitées de la couche du ComboBox dont leur valeur pour le
-        champ de recherche configurer est égale à la valeur rentrer dans le LineEdit. 
-        """  
-        try:
-            flash_geom = []
-            extent = QgsRectangle()
-            
-            # Vérifier si l'option de créer un point lors de la recherche par chainage est actif
-            add_to_layer_chainage = self.params.getValue("use_layer_recherche_chainage") and use_chainage is not None
-            if add_to_layer_chainage:
-                # Définir la couche
-                layer_chainage = PluginTemporaryLayer.createLayerChainage(self.canvas, self.layer_rtss.crs().authid())
-                # Définir les champs de la couche
-                index_field = {field.name(): i for i, field in enumerate(layer_chainage.fields())}
-                field_rtss_idx = index_field.get(self.params.getValue("layer_chainage_field_rtss"), None)
-                field_chainage_idx = index_field.get(self.params.getValue("layer_chainage_field_chainage"), None)
-                field_chainage_formater_idx = index_field.get(self.params.getValue("layer_chainage_field_chainage_formater"), None)
-                # Liste des entitées chainage à ajouter
-                feats_chainage = []
-
-            # Parcourir les objets featRTSS pour le numéro de route cherché
-            for feat_rtss in self.geocode.getRTSSFromText(self.txt_rtss.text()):
-                # Zoom sur le RTSS ou une partie dépendament du chainage
-                if use_chainage is None:
-                    extent.combineExtentWith(feat_rtss.geometry().boundingBox()) 
-                    flash_geom.append(feat_rtss.geometry())
-                else:
-                    # Skip les chainages si il s'on plus grand que la longueur du rtss
-                    if feat_rtss.chainageFin() < use_chainage: continue
-                    # Portion du RTSS autour du chainage
-                    geom = feat_rtss.geocoderPointFromChainage(use_chainage)
-                    flash_geom.append(geom)
-                    extent.combineExtentWith(geom.buffer(100, 5).boundingBox())
-                    # Ajouter le point au chainage recherché si l'option est actif
-                    if add_to_layer_chainage: 
-                        # Créer les attributs du points
-                        if field_rtss_idx is None or field_chainage_idx is None or field_chainage_formater_idx is None: att = {}
-                        else: att = {
-                            field_rtss_idx: feat_rtss.getRTSS().value(),
-                            field_chainage_idx: int(Chainage(use_chainage)),
-                            field_chainage_formater_idx: Chainage(use_chainage).valueFormater()}
-                        # Ajouter l'entitée chainage à la liste
-                        feats_chainage.append(QgsVectorLayerUtils.createFeature(layer_chainage, geom, att))
-
-        # Afficher le message
-        except: return Utils.warningMessage(self.iface, "Oups! Un problème est survenu avec la recherche...")
-        
-        # Vérifier si l'option de créer un point est actif
-        if add_to_layer_chainage:
-            try:
-                # Mettre la couche en edition
-                if not layer_chainage.isEditable(): layer_chainage.startEditing()
-                layer_chainage.addFeatures(feats_chainage)
-            # Afficher le message
-            except: Utils.warningMessage(self.iface, "Oups! Un problème est survenu la couche des points de chainages...")
-        
-        try:
-            if flash_geom:
-                # Vérifier si le bounding box doit être reprojeté
-                if self.need_reprojection: extent = self.crs_reverse_transform.transform(extent)
-                # Déplacer la carte sur le bounding box du RTSS
-                self.canvas.zoomToFeatureExtent(extent)
-                # Raffraichir la carte
-                self.canvas.refresh()
-                # Faire clignoter les entitées resultants 
-                self.canvas.flashGeometries(flash_geom, self.geocode.getCrs(), flashes=3, duration=500)
-            else:
-                return Utils.InfoMessage(self.iface, "Chainage inexistant!", temps=1)
-        # Afficher le message
-        except: return Utils.warningMessage(self.iface, "Oups! Un problème est survenu avec le repérange dans la carte...")
-        
-    def zoomToFeatChainage(self):
-        """ Permet de zoomer la carte sur le chainage entréer """
-        # Numéro du RTSS et Chainage
-        chainage = Chainage.verifyFormatChainage(self.txt_chainage.text())
-        self.zoomToFeat(chainage)
+        return (x, y)

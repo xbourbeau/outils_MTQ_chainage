@@ -53,6 +53,12 @@ C_DEFAULT_STYLE = "default_style"
 C_DESCRIPTION = "description"
 # geocatalogue = Le lien vers la fiche du géocatalogue
 C_GEOCATALOGUE = "geocatalogue"
+# groups = La liste des groupes auxquels appartient la couche
+C_GROUPS = "groups"
+# has_wms = Indicateur de si la couche WFS a une version WMS disponible 
+C_HAS_WMS = "has_wms"
+# skip_auth = Indicateur de si la couche du service web peut skip l'authentification.
+C_SKIP_AUTH = "skip_auth"
 
 # Nom de la couche des Municipalité
 DEFAULT_NOM_COUCHE_MUN = 'Municipalité'
@@ -87,23 +93,23 @@ DEFAULT_NOM_CHAMP_CODE_DT = 'cod_niv_hierc_2'
 DEFAULT_NOM_CHAMP_NOM_DT = 'nom_unite_admns_court'
 
 # Nom du champs de l'identifiant dans l'index du lidar mobile
-DEFAULT_NOM_CHAMP_LIDAR_ID = "id_index"
+DEFAULT_NOM_CHAMP_LIDAR_ID = "fichier1"
 # Nom du champs de la date dans l'index du lidar mobile
-DEFAULT_NOM_CHAMP_LIDAR_DATE = "date"
+DEFAULT_NOM_CHAMP_LIDAR_DATE = "annee"
 # Nom du champs du lien de téléchargement dans l'index du lidar mobile
-DEFAULT_NOM_CHAMP_LIDAR_TELECHARGEMENT = "fichier1_u"
+DEFAULT_NOM_CHAMP_LIDAR_TELECHARGEMENT = "fichier1_url"
 
-# Nom de la couche de AQ parcours pour l'analyse réseau
-DEFAULT_NOM_COUCHE_ROUTE = "AQ Parcours"
-# Nom du champ de l'identifiant de la route AQ
-DEFAULT_KEY_FIELD = "idrte"
-# Nom du champ de la direction de la route AQ
-DEFAULT_DIRECTION_FIELD = "directntq"
-# Nom du champ de la vitesse de la route AQ
-DEFAULT_SPEED_FIELD = "vitessetq"
-# Nom du champ de la gestion de la route AQ
-DEFAULT_GESTION_FIELD = "gestiontq"
-# Nom du champ de la classe fonctionnelle de la route AQ
+# Nom de la couche du RTRR pour l'analyse réseau
+DEFAULT_NOM_COUCHE_ROUTE = "Réseau routier complet"
+# Nom du champ de l'identifiant de la route 
+DEFAULT_KEY_FIELD = "fid"
+# Nom du champ de la direction de la route
+DEFAULT_DIRECTION_FIELD = "sens_circulation"
+# Nom du champ de la vitesse de la route
+DEFAULT_SPEED_FIELD = "vitesse"
+# Nom du champ de la gestion de la route
+DEFAULT_GESTION_FIELD = "gestion_route"
+# Nom du champ de la classe fonctionnelle de la route
 DEFAULT_CAMIONNAGE_FIELD = "descclasse"
 
 # Dictionnaire contenant toute les DT et toute les CS pour la creation d'une Province

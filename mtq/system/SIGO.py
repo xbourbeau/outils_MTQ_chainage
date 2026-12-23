@@ -1,15 +1,17 @@
 # -*- coding: utf-8 -*-
 from qgis.core import QgsGeometry, QgsPointXY, QgsRectangle
 from qgis.gui import QgisInterface
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Union
 import os
 import math
 from ..functions.reprojections import reprojectGeometry, reprojectExtent, reprojectPoint
 from ..layers.WFSLayerMTQ import WFSLayerMTQ
+from ..layers.WMSLayerMTQ import WMSLayerMTQ
 
 # DEV: Ajouter une manière de faire une recherche à partir du lien:
-""" &exactMatch=1&searchGeom=1&search=154980784#pps """
+""" &exactMatch=1&searchGeom=1&search=154980784#pps&sf=1"""
 """ &exactMatch=1&searchGeom=1&search=-70.76049045300132,45.67372128212189 """
+""" https://igo2.readthedocs.io/fr/latest/url_control.html """
 
 class SIGO:
 
@@ -35,7 +37,7 @@ class SIGO:
         # Ajouter des couches
         if layers_wms: default_url += self._build_wms_parameters(layers_wms)
         # Ajouter une recherche
-        if search: default_url += f"&searchGeom=0&search={search}"
+        if search: default_url += f"&exactMatch=1&searchGeom=1&search={search}&sf=1"
         # Retourner le lien vers SIGO
         return default_url
     
@@ -74,7 +76,7 @@ class SIGO:
 
         return self.getURL(zoom_level=zoom_level, center_point=center_point, layers_wms=layers_wms, search=search)
 
-    def getURLFromLayers(self, layers:list[WFSLayerMTQ], iface:QgisInterface=None, search=None):
+    def getURLFromLayers(self, layers:list[Union[WFSLayerMTQ, WMSLayerMTQ]], iface:QgisInterface=None, search=None):
         """
         Permet d'ouvrir SIGO avec des couches spécifiée
 
@@ -127,6 +129,27 @@ class SIGO:
 
         return self.getURL(zoom, center, layers_wms, search=search)
 
+    def getURLFromItineraire(self, start_point:str, end_point:str, stops=[], layers_wms={}):
+        """
+        Permet de créer un URL pour ouvrir SIGO avec un itinéraire.
+
+        Args:
+            start_point (str): Le texte du point de départ en long/lat ex: -70.12345,45.67890
+            end_point (str): Le texte du point d'arrivée en long/lat ex: -70.12345,45.67890
+            stops (list, optional): Liste des points intermédiaires en long/lat ex: -70.12345,45.67890. Defaults to [].
+            layers_wms (dict, optional): Dictionnaire des couches WMS à afficher. Defaults to {}.
+
+        Returns: L'url pour ouvrir SIGO avec un itinéraire
+        """
+        # URL de base pour SIGO, avec l'ajout de couche WFS si besoin
+        url = self.getURL(zoom_level=None, center_point=None, layers_wms=layers_wms, search=None)
+        # Ajouter les paramètres pour l'itinéraire
+        url += f"&tool=directions&sidenav=1&routing={start_point}"
+        if stops: url += f";{';'.join(stops)}"
+        url += f";{end_point}"
+        # Retourner l'URL
+        return url
+
     def getDefaultURL(self): return self.default_url
         
     def open(self, zoom_level:int=None, center_point:QgsPointXY=None, layers_wms={}):
@@ -139,13 +162,18 @@ class SIGO:
         # Ouvrir SIGO avec le lien
         os.startfile(url)
 
-    def openFromLayers(self, layers:list[WFSLayerMTQ], iface:QgisInterface=None): 
+    def openFromLayers(self, layers:list[Union[WFSLayerMTQ, WMSLayerMTQ]], iface:QgisInterface=None): 
         url = self.getURLFromLayers(layers, iface)
         # Ouvrir SIGO avec le lien
         os.startfile(url)
 
     def openFromExtent(self, extent:QgsRectangle, max_zoom=19, offset=2, layers_wms={}, crs=4326):
         url = self.getURLFromExtent(extent, max_zoom, offset, layers_wms, crs)
+        # Ouvrir SIGO avec le lien
+        os.startfile(url)
+
+    def openFromItineraire(self, start_point:str, end_point:str, stops=[], layers_wms={}):
+        url = self.getURLFromItineraire(start_point, end_point, stops, layers_wms)
         # Ouvrir SIGO avec le lien
         os.startfile(url)
 
@@ -160,10 +188,10 @@ class SIGO:
         layers = "wmsLayers=" + ",".join(f"({','.join(layers)})" for layers in layers_wms.values())
         return f"&{urls}&{layers}"
     
-    def _build_wms_layers(self, layers:list[WFSLayerMTQ]):
+    def _build_wms_layers(self, layers:list[Union[WFSLayerMTQ, WMSLayerMTQ]]):
         layers_wms = {}
         for layer in layers:
-            if layer.dataProvider().lower() != "wfs": continue
+            if layer.dataProvider() not in ["wfs", "wms"]: continue
             type_name = layer.typename()
             if "ms:" in type_name: type_name = type_name.replace("ms:", "")
             layer_url = layer.url().replace("?", "")

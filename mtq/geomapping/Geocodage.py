@@ -1,12 +1,13 @@
 # -*- coding: utf-8 -*-
 # Importer les objects du module core de QGIS 
-from qgis.core import (QgsGeometry, QgsPointXY, QgsVectorLayer, QgsField,
+from qgis.core import (QgsGeometry, QgsPointXY, QgsVectorLayer, QgsField, QgsRectangle,
                         QgsCoordinateReferenceSystem, QgsSpatialIndex, QgsFeature, QgsWkbTypes, QgsFeatureIterator)
 from qgis.PyQt.QtCore import QVariant
 from collections import Counter
 # Importer les fonction de formatage du module
 from ..functions.format import verifyFormatPoint
 from ..functions.layer import validateLayer
+from ..functions.reprojections import reprojectExtent
 
 from ..search.SearchEngine import SearchEngine
 
@@ -195,6 +196,21 @@ class Geocodage:
         """ Permet de créer un objet PolygonRTSS sur un RTSS """
         feat_rtss = self.get(rtss)
         return feat_rtss.createPolygon(chainages=chainages, offsets=offsets)
+
+    def calculer_chainage_intermediaire(self, rtss_1:RTSS, rtss_2:RTSS):
+        """
+        Permet de retourner le chainage intermédiaire sur le premier RTSS avec un deuxième RTSS
+
+        Args:
+            rtss_1 (RTSS): Le RTSS principale sur lequel retourner le chainage
+            rtss_2 (RTSS): Le RTSS connecté à utiliser pour déterminer le chainage intermédiaire
+        """
+        # Déterminer le chainage intermédiaire à utiliser selon la connextion du RTSS
+        if rtss_2 in self.getPreviousRTSS(rtss_1, keep_route=False, keep_direction=False):
+            return self.get(rtss_1).chainageDebut()
+        elif rtss_2 in self.getNextRTSS(rtss_1, keep_route=False, keep_direction=False):
+            return self.get(rtss_1).chainageFin()
+        else: return None
 
     def get(self, rtss:Union[RTSS, str]) -> FeatRTSS:
         """ 
@@ -394,6 +410,28 @@ class Geocodage:
         rtss = ''.join([i for i in rtss if i in "1234567890ABCDEFGHIJKLMNOPQRSTUVWXYZ"])
         return [val for val in self.dict_rtss.values() if val.startWith(rtss)]
 
+    def getRTSSInExtent(self, extent:QgsRectangle, crs:QgsCoordinateReferenceSystem=None)->list[FeatRTSS]:
+        """ 
+        Fonction qui retourne un liste des objet FeatRTSS qui sont dans une étendue
+        
+        Args:
+            - extent(QgsRectangle): L'étendue à utiliser pour trouver les RTSS
+            - crs (QgsCoordinateReferenceSystem): Le système de coordonnée de l'étendue, si différent du CRS de l'objet de géocodage
+            
+        Return (list): Liste des objet FeatRTSS qui sont dans l'étendue
+        """ 
+        # Reprojeté l'étendue si le CRS de l'étendue est différent du CRS de l'objet de géocodage
+        if crs and crs != self.crs: extent = reprojectExtent(extent, crs, self.crs)
+        # Liste des RTSS de l'étendue
+        list_rtss = []
+        # Parcourir les RTSS intersecter
+        for rtss in self.spatial_index.intersects(extent):
+            feat_rtss = self.getRTSSById(rtss)
+            # Ajouter les rtss à la liste si il intersecte l'étendue
+            if feat_rtss and feat_rtss.geometry().intersects(extent): list_rtss.append(feat_rtss)
+        # Retourner les FeatRTSS qui sont dans l'étendue
+        return list_rtss
+
     def getListRTSS(self, formater=True, sorted=False):
         """
         Méthode qui permet de retourner la liste de toutes les numéros de RTSS du module de géocodage
@@ -518,13 +556,44 @@ class Geocodage:
         
         Return (QgsGeometry): La géometry géocoder sur le RTSS
         """
-        feat_rtss = self.get(object_rtss.getRTSS())
         # Retourner la géometries géocoder sur le RTSS
         if isinstance(object_rtss, PointRTSS):
+            feat_rtss = self.get(object_rtss.getRTSS())
             return feat_rtss.geocoderPoint(object_rtss, on_rtss=on_rtss)
         if isinstance(object_rtss, LineRTSS):
-            return feat_rtss.geocoderLine(object_rtss, on_rtss=on_rtss, interpolate_on_rtss=interpolate_on_rtss)
+            # Exécuter le géocodage normal sur un seul RTSS
+            if object_rtss.hasOneRTSS(): 
+                return self.get(object_rtss.getRTSS()).geocoderLine(object_rtss, on_rtss=on_rtss, interpolate_on_rtss=interpolate_on_rtss)
+            # Exécuter le géocodage sur multiple RTSS
+            else:
+                points = []
+                # Parcourir toutes les points de chainage de la ligne 
+                for i, pts in enumerate(object_rtss.getPoints()[:-1]):
+                    # Déterminer le point suivant de la ligne 
+                    next_point = object_rtss.getVertex(i+1)
+                    # Exécuter le géocodage sur un seul RTSS lorsque les deux point sont sur le même RTSS
+                    if pts.getRTSS() == next_point.getRTSS():
+                        points.extend(self.get(pts.getRTSS()).geocoderLineFromExtremities(start_point=pts, end_point=next_point))
+                    # Sinon executer le géocadage avec le point intérmédiaire
+                    else: 
+                        for pos, (p1, p2) in enumerate(zip([pts, next_point], [next_point, pts])):
+                            # Déterminer le chainage intermédiaire à utiliser selon la connextion du RTSS
+                            chainage_interm = self.calculer_chainage_intermediaire(p1.getRTSS(), p2.getRTSS())
+                            if chainage_interm is None: raise Exception(f"Aucun connextion n'a été trouver entre les deux RTSS ({p1.getRTSS()}, {p2.getRTSS()})")
+
+                            # Géocoder la ligne avec le point intermédiaire
+                            line = self.get(p1.getRTSS()).geocoderLine(self.createLine(
+                                p1.getRTSS(),
+                                [p1.getChainage(), chainage_interm],
+                                [p1.getOffset(), p1.getOffset()]))
+                            # Corriger l'ordre de la ligne dépendament si c'est le première ou la deuxième
+                            if pos == 0: points.extend(line.asPolyline())
+                            else: points.extend(list(reversed(line.asPolyline()))[1:])
+
+                return QgsGeometry.fromPolylineXY(points)       
+                    
         if isinstance(object_rtss, PolygonRTSS):
+            feat_rtss = self.get(object_rtss.getRTSS())
             return feat_rtss.geocoderPolygon(object_rtss, interpolate_on_rtss=interpolate_on_rtss)
 
     def geocoderFromChainages(self, rtss:Union[RTSS, str], chainages:list, offsets:list=[0], interpolate_on_rtss=True):
@@ -725,7 +794,6 @@ class Geocodage:
         """
         feat_rtss = self.get(obj_rtss.getRTSS())
         return feat_rtss.isOnExtremities(obj_rtss, tolerance=tolerance)
-
 
     def nearestRTSS(self, geometry:QgsGeometry, dist_max=0)->FeatRTSS:
         """

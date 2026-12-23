@@ -3,7 +3,8 @@ import os
 from qgis.core import (QgsProject, QgsLayoutExporter, QgsVectorLayerUtils, 
     QgsExpressionContextUtils, QgsVectorLayer, QgsField, QgsFields, QgsMapLayer)
 from qgis.PyQt.QtCore import QVariant
-import processing
+try: import processing
+except: pass
 from typing import Union
 from ..geomapping.Geocodage import Geocodage
 from ..geomapping.LineRTSS import LineRTSS

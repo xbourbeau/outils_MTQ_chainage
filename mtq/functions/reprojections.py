@@ -99,11 +99,11 @@ def reprojectPoints(points:list[QgsPointXY], org_epsg, dest_epsg):
     if crsSrc != crsDest:
         # Instancier la méthode de transformation entre les deux CRS
         crs_transform = QgsCoordinateTransform(crsSrc, crsDest, QgsProject.instance())
-        # Reprojeter les points
-        reproject_points = [crs_transform.transform(pt) for pt in points]
+        # Retourner les points reprojetés
+        return [crs_transform.transform(pt) for pt in points]
         
-    # Retourner les points résultante
-    return reproject_points
+    # Retourner les points originales
+    return points
 
 def reprojectFeat(feat:QgsFeature, org_epsg, dest_epsg):
     """

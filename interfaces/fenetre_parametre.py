@@ -1,8 +1,7 @@
 # -*- coding: utf-8 -*-
 import os
 
-from mtq import param
-from qgis.core import QgsMapLayerProxyModel, QgsFieldProxyModel, QgsProject
+from qgis.core import QgsProject
 from qgis.gui import QgisInterface
 from qgis.PyQt.QtWidgets import QDialog, QMessageBox
 from qgis.PyQt.QtGui import QIcon, QKeySequence, QColor
@@ -11,7 +10,7 @@ from qgis.PyQt.QtCore import pyqtSignal
 
 # Class pour la gestion des paramètre du plugin
 from ..modules.PluginParametres import PluginParametres
-from ..functions.checkIfKeySequenceExists import checkIfKeySequenceExists
+from ..functions.check_key_sequence_exists import check_key_sequence_exists
 from .fenetre_selection_couche import fenetreSelectionCouche
 
 from ..mtq.fnt import choisirFichier
@@ -25,8 +24,6 @@ class fenetreParametre(QDialog, FORM_CLASS):
     closing_window = pyqtSignal()
     plugin_inactif = pyqtSignal()
     plugin_actif = pyqtSignal()
-    generate_index = pyqtSignal()
-    delete_index = pyqtSignal()
     parametre_updated = pyqtSignal()
 
 
@@ -47,7 +44,6 @@ class fenetreParametre(QDialog, FORM_CLASS):
             "Calculer des atlas": self.chx_atlas,
             "Placer des écussons": self.chx_ecussons,
             "Creation de geometrie": self.chx_create_geometrie,
-            "Geocodage inverse": self.chx_geocoder_inverse,
             "Open SIGO": self.chx_open_sigo,
             "Open SVN": self.chx_open_svn,
             "Open SVN 360": self.chx_open_svn_360}
@@ -55,8 +51,7 @@ class fenetreParametre(QDialog, FORM_CLASS):
         self.checkbox_tooltip = {
             "show_rtss_on_map": self.chx_tooltip_rtss,
             "show_chainage_on_map": self.chx_tooltip_chainage,
-            "show_distance_on_map": self.chx_tooltip_offset,
-            "show_context_on_map": self.chx_tooltip_context}
+            "show_distance_on_map": self.chx_tooltip_offset}
         
         # Définir les raccourcis clavier
         self.raccourci = {
@@ -65,30 +60,23 @@ class fenetreParametre(QDialog, FORM_CLASS):
             "raccourcis_clavier_interpolate_rtss": {"chx": self.chk_shorcut_interpolate, "key": self.key_shortcut_interpolate}
         }
         
-        self.cbx_layer_context.setFilters(QgsMapLayerProxyModel.LineLayer)
-        self.cbx_field_route.setFilters(QgsFieldProxyModel.String|QgsFieldProxyModel.Numeric)
-        self.cbx_field_value.setFilters(QgsFieldProxyModel.String|QgsFieldProxyModel.Numeric)
-
         # Connections
-        self.btn_enregistrer.clicked.connect(self.saveSettings)
-        self.btn_annuler.clicked.connect(self.initialisePresentValues)
-        self.btn_set_default_values.clicked.connect(self.initialiseAllDefaultValues)
-        self.btn_generate_index.clicked.connect(self.generateContextLayerIndex)
-        self.btn_delete_index.clicked.connect(lambda: self.delete_index.emit())
-        self.btn_selectionner_layer_rtss.clicked.connect(self.selectionnerCoucheRTSS)
+        self.btn_enregistrer.clicked.connect(self.save_current_settings)
+        self.btn_annuler.clicked.connect(self.initialiser_current_values)
+        self.btn_close.clicked.connect(self.close)
+        self.btn_set_default_values.clicked.connect(self.initialiser_current_values_to_default)
+        self.btn_selectionner_layer_rtss.clicked.connect(self.selectionner_layer_rtss_in_project)
         self.btn_add_wfs_layer.clicked.connect(self.add_wfs_rtss_layer)
         self.btn_geocatalogue.clicked.connect(lambda: os.startfile("http://geocatalogue.mtq.qc/geonetwork/srv/fre/catalog.search#/metadata/180589bb-ccfa-464c-95ad-2b620c62e398"))
 
-        self.btn_symblologie_ecusson.clicked.connect(lambda: self.choisirQML(self.txt_sybologie_ecusson))
-        self.btn_symblologie_chainage.clicked.connect(lambda: self.choisirQML(self.txt_sybologie_chainage))
-        self.btn_symblologie_transect.clicked.connect(lambda: self.choisirQML(self.txt_sybologie_transect))
-        self.btn_symblologie_atlas.clicked.connect(lambda: self.choisirQML(self.txt_sybologie_atlas))
+        self.btn_symblologie_ecusson.clicked.connect(lambda: self.choisir_fichier_qml(self.txt_sybologie_ecusson))
+        self.btn_symblologie_chainage.clicked.connect(lambda: self.choisir_fichier_qml(self.txt_sybologie_chainage))
+        self.btn_symblologie_transect.clicked.connect(lambda: self.choisir_fichier_qml(self.txt_sybologie_transect))
+        self.btn_symblologie_atlas.clicked.connect(lambda: self.choisir_fichier_qml(self.txt_sybologie_atlas))
 
-        self.cbx_layer_context.layerChanged.connect(self.setLayerContextCombobox)
-
-        self.key_shortcut.keySequenceChanged.connect(self.checkKeyShortcutChainage)
-        self.key_shortcut_ecusson.keySequenceChanged.connect(self.checkKeyShortcutEcusson)
-        self.key_shortcut_distance.keySequenceChanged.connect(self.checkKeyShortcutDistance)
+        self.key_shortcut.keySequenceChanged.connect(self.check_shortcut_key_chainage)
+        self.key_shortcut_ecusson.keySequenceChanged.connect(self.check_shortcut_key_ecusson)
+        self.key_shortcut_distance.keySequenceChanged.connect(self.check_shortcut_key_distance)
         set_seq_length = lambda k: self.key_shortcut_parallele.setKeySequence(QKeySequence(k.toString().split(", ")[0]))
         self.key_shortcut_parallele.keySequenceChanged.connect(set_seq_length)
         set_seq_length = lambda k: self.key_shortcut_perpendiculaire.setKeySequence(QKeySequence(k.toString().split(", ")[0]))
@@ -97,7 +85,7 @@ class fenetreParametre(QDialog, FORM_CLASS):
         self.key_shortcut_interpolate.keySequenceChanged.connect(set_seq_length)
 
         # Définir les image des tabs
-        self.setTabsIcons()
+        self.set_tabs_icons()
         
         # Définir l'icon des boutons pour choisir le fichier de symbologie
         qml_icon = self.params.getIcon("qml")
@@ -106,13 +94,31 @@ class fenetreParametre(QDialog, FORM_CLASS):
         
         self.rbt_planiactif.setIcon(self.params.getIcon("igo"))
         self.rbt_sigo.setIcon(self.params.getIcon("igo"))
-        self.btn_enregistrer.setIcon(self.params.getIcon("save"))
         self.btn_geocatalogue.setIcon(self.params.getIcon("geocatalogue"))
         self.btn_add_wfs_layer.setIcon(self.params.getIcon("add_wfs_layer"))
-
         # Définir l'icon du checkbox pour montrer le marqueur de direction du RTSS
         self.chx_marqueur_dir.setIcon(self.params.getIcon("marker_dir"))
 
+        self.set_button_style(self.btn_enregistrer, hover=True)
+        self.set_button_style(self.btn_annuler, hover=True)
+        self.set_button_style(self.btn_close, hover=True)
+        self.set_button_style(self.btn_selectionner_layer_rtss, hover=True)
+
+        self.set_groupbox_style(self.groupBox_3)
+        self.set_groupbox_style(self.groupBox_10)
+        self.set_groupbox_style(self.groupBox_12)
+        self.set_groupbox_style(self.groupBox)
+        self.set_groupbox_style(self.groupBox_4)
+        self.set_groupbox_style(self.groupBox_7)
+        self.set_groupbox_style(self.gbx_open_sigo)
+        self.set_groupbox_style(self.gbx_show_tooltip)
+        self.set_groupbox_style(self.gbx_create_layer_chainage)
+        self.set_groupbox_style(self.groupBox_5)
+        self.set_groupbox_style(self.groupBox_9)
+        self.set_groupbox_style(self.groupBox_8)
+        self.set_groupbox_style(self.groupBox_6)
+        self.set_groupbox_style(self.groupBox_11)
+        
         # Parcourir les widget de case a cocher et définir son état et l'icon de l'action associé
         for action_name, widget in self.widgets_action.items():
             # Action associé au widjet
@@ -123,10 +129,10 @@ class fenetreParametre(QDialog, FORM_CLASS):
     def setInterfaceActive(self):
         if self.isVisible(): self.raise_()
         else: 
-            self.initialisePresentValues()
+            self.initialiser_current_values()
             self.plugin_inactif.emit()
             # Set the current tab to be the first
-            self.tabWidget.setCurrentIndex(0)
+            self.tabWidget.setCurrentIndex(1)
             self.show()
 
     def closeEvent(self, event):
@@ -135,30 +141,18 @@ class fenetreParametre(QDialog, FORM_CLASS):
             self.plugin_actif.emit()
             event.accept()
     
-    def setTabsIcons(self):
+    def set_tabs_icons(self):
         # Définir les image des tabs
         self.tabWidget.setTabIcon(0, self.params.getIcon("parametres"))
-        self.tabWidget.setTabIcon(1, self.params.getRotatatedIcon("chaine", 90))
-        self.tabWidget.setTabIcon(2, self.params.getRotatatedIcon("chainage", 90))
-        self.tabWidget.setTabIcon(3, self.params.getRotatatedIcon("mesure", 90))
-        self.tabWidget.setTabIcon(4, self.params.getRotatatedIcon("ecusson", 90))
-        self.tabWidget.setTabIcon(5, self.params.getRotatatedIcon("create_line", 90))
-        self.tabWidget.setTabIcon(6, self.params.getRotatatedIcon("geocodage_inverse", 90))
-        self.tabWidget.setTabIcon(7, self.params.getRotatatedIcon("context_layer", 90))
-        self.tabWidget.setTabIcon(8, self.params.getRotatatedIcon("file", 90))
+        self.tabWidget.setTabIcon(1, self.params.getRotatatedIcon("layer_rtss", 90))
+        self.tabWidget.setTabIcon(2, self.params.getRotatatedIcon("chaine", 90))
+        self.tabWidget.setTabIcon(3, self.params.getRotatatedIcon("chainage", 90))
+        self.tabWidget.setTabIcon(4, self.params.getRotatatedIcon("mesure", 90))
+        self.tabWidget.setTabIcon(5, self.params.getRotatatedIcon("ecusson", 90))
+        self.tabWidget.setTabIcon(6, self.params.getRotatatedIcon("create_line", 90))
+        self.tabWidget.setTabIcon(7, self.params.getRotatatedIcon("file", 90))
 
-    def setLayerContextCombobox(self, layer):
-        for cbx, param in ((self.cbx_field_route, "field_context_route"),
-                            (self.cbx_field_value, "field_context_value")):
-            cbx.setLayer(layer)
-            idx = cbx.findText(self.params.getValue(param))
-            if idx != -1: cbx.setCurrentIndex(idx)
-    
-    def initialisePresentValues(self, as_default=False):
-        # Initialisé les valeurs selon les paramètres du plugin
-        idx = self.cbx_layer_context.findText(self.params.getValue("context_layer", defaut=as_default))
-        if idx != -1: self.cbx_layer_context.setCurrentIndex(idx)
-        self.setLayerContextCombobox(self.cbx_layer_context.currentLayer())
+    def initialiser_current_values(self, as_default=False):
 
         self.txt_layer_rtss.setText(self.params.getValue("layer_rtss", defaut=as_default))
         self.txt_field_rtss.setText(self.params.getValue("field_num_rtss", defaut=as_default))
@@ -195,8 +189,6 @@ class fenetreParametre(QDialog, FORM_CLASS):
         self.btn_color_dist.setColor(QColor(self.params.getValue("mesure_line_color", defaut=as_default)))
         self.chk_keep_marker.setChecked(self.params.getValue("keep_marker_suivi_chainage", defaut=as_default))
         self.chx_marqueur_exact.setChecked(self.params.getValue("pos_marqueur_arrondi", defaut=as_default))
-        self.spx_dist_interpolation.setValue(self.params.getValue("dist_interpolation", defaut=as_default))
-        self.spx_intervalle_interpolation.setValue(self.params.getValue("intervalle_interpolation", defaut=as_default))
         self.gbx_create_layer_chainage.setChecked(self.params.getValue("use_layer_recherche_chainage", defaut=as_default))
         self.layer_chainage_name.setText(self.params.getValue("layer_recherche_chainage_name", defaut=as_default))
         self.rbt_planiactif.setChecked(self.params.getValue("open_sigo_plainiactif", defaut=as_default))
@@ -222,20 +214,20 @@ class fenetreParametre(QDialog, FORM_CLASS):
             # Définir son état (coché/décoché)
             if action: widget.setChecked(action.get(defaut=as_default))
     
-    def initialiseAllDefaultValues(self):
+    def initialiser_current_values_to_default(self):
         """ Permet de réinitialiser toutes les valeurs avec leur valeurs par défault """
         # Assurer que l'utilisateur veux bien faire le reset
         reply = QMessageBox.question(
             self.iface.mainWindow(),
             'Attention!',
             f'Voulez-vous vraiment réinitialiser toutes les valeurs par default?<br><br><i>À noter qu\'ils ne seront pas enregistrer tant que le bouton "Enregistrer" sera cliqué.</i>',
-            QMessageBox.Yes | QMessageBox.No,
-            QMessageBox.No)
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No)
         # Reset les paramètre par défaut selon la confirmation de l'utilisateur 
-        if reply == QMessageBox.Yes: self.initialisePresentValues(as_default=True)
+        if reply == QMessageBox.StandardButton.Yes: self.initialiser_current_values(as_default=True)
         else: self.raise_()
 
-    def saveSettings(self):
+    def save_current_settings(self):
         self.params.setValue("layer_rtss", self.txt_layer_rtss.text())
         self.params.setValue("field_num_rtss", self.txt_field_rtss.text())
         self.params.setValue("field_chainage_fin", self.txt_field_chainage_fin.text())
@@ -265,9 +257,6 @@ class fenetreParametre(QDialog, FORM_CLASS):
         self.params.setValue("use_layer_recherche_chainage", self.gbx_create_layer_chainage.isChecked())
         self.params.setValue("layer_recherche_chainage_name", self.layer_chainage_name.text())
         self.params.setValue("open_sigo_plainiactif", self.rbt_planiactif.isChecked())
-
-        # Save the settings for the context layer tab
-        self.saveContextLayerSettings()
         
         # Set raccourci pour le suivi du chainage
         set_raccourci = self.chk_shorcut_chainage.isChecked()
@@ -305,64 +294,55 @@ class fenetreParametre(QDialog, FORM_CLASS):
         self.close()
         Utilitaire.succesMessage(self.iface, " Les paramètres enregistrés avec succès!", subject="Plugin chainage MTQ:")    
 
-    def saveContextLayerSettings(self):
-        """ Permet d'enregistrer les paramètres pour la Tab de la couche de context """
-        self.params.setValue("context_layer", self.cbx_layer_context.currentText())
-        self.params.setValue("field_context_value", self.cbx_field_value.currentField())
-        self.params.setValue("field_context_route", self.cbx_field_route.currentField())
-        self.params.setValue("dist_interpolation", self.spx_dist_interpolation.value())
-        self.params.setValue("intervalle_interpolation", self.spx_intervalle_interpolation.value())
-
-    def selectionnerCoucheRTSS(self):
-        # Assurer qu'il y ai au moins 1 couches dans le LayerManager
+    def selectionner_layer_rtss_in_project(self):
+        # Assurer qu'il y ait au moins une couche dans le projet
         if QgsProject.instance().count() == 0:
-            return QMessageBox.warning(self, "Attention", "Aucune couche n'est présente dans le projet!")
-        
+            return QMessageBox.warning(
+                self, "Attention",
+                "Aucune couche n'est présente dans le projet!"
+            )
+
         dlg_couche = fenetreSelectionCouche(
             layer_rtss_name=self.txt_layer_rtss.text(),
             field_rtss_name=self.txt_field_rtss.text(),
             field_chainage_f_name=self.txt_field_chainage_fin.text(),
             field_chainage_d_name=self.txt_field_chainage_debut.text(),
             field_class_name=self.txt_field_class.text(),
-            parent=self)
+            parent=self
+        )
 
-        # Ouvrir la fenêtre et attendre une selection
-        if dlg_couche.exec_() == QDialog.Accepted:
+        # Ouvrir la fenêtre et attendre une sélection
+        if dlg_couche.exec() == QDialog.DialogCode.Accepted:
             self.txt_layer_rtss.setText(dlg_couche.cbx_layer_rtss.currentText())
             self.txt_field_rtss.setText(dlg_couche.cbx_field_rtss.currentField())
             self.txt_field_chainage_fin.setText(dlg_couche.cbx_field_chainage.currentField())
             self.txt_field_chainage_debut.setText(dlg_couche.cbx_field_chainage_d.currentField())
             self.txt_field_class.setText(dlg_couche.cbx_field_class.currentField())
 
-    def choisirQML(self, line_edit):
+    def choisir_fichier_qml(self, line_edit):
         line_edit.setText(choisirFichier("Ouvrir un fichier de style", "QGIS Layer Settings (*.qml)", line_edit.text()))
         
-    def checkKeyShortcutChainage(self, key_sequence):
+    def check_shortcut_key_chainage(self, key_sequence):
         validation_text = ""
         if key_sequence.toString() != self.params.getValue("raccourcis_clavier"):
-            if checkIfKeySequenceExists(key_sequence):
+            if check_key_sequence_exists(key_sequence):
                 validation_text = f"Attention! Le raccourci {key_sequence.toString()} est déjà associé à une action"
         self.lbl_key_chainage.setText(validation_text)
     
-    def checkKeyShortcutEcusson(self, key_sequence):
+    def check_shortcut_key_ecusson(self, key_sequence):
         validation_text = ""
         if key_sequence.toString() != self.params.getValue("raccourcis_clavier_ecusson"):
-            if checkIfKeySequenceExists(key_sequence):
+            if check_key_sequence_exists(key_sequence):
                 validation_text = f"Attention! Le raccourci {key_sequence.toString()} est déjà associé à une action"
         self.lbl_key_ecusson.setText(validation_text)
 
-    def checkKeyShortcutDistance(self, key_sequence):
+    def check_shortcut_key_distance(self, key_sequence):
         validation_text = ""
         if key_sequence.toString() != self.params.getValue("raccourcis_clavier_distance"):
-            if checkIfKeySequenceExists(key_sequence):
+            if check_key_sequence_exists(key_sequence):
                 validation_text = f"Attention! Le raccourci {key_sequence.toString()} est déjà associé à une action"
         self.lbl_key_distance.setText(validation_text)
         
-    def generateContextLayerIndex(self):
-        """ Permet d'enregistrer les paramètres et d'emmetre le signal pour générer le réseau """
-        self.saveContextLayerSettings()
-        self.generate_index.emit()
-
     def add_wfs_rtss_layer(self):
         """ Permet de créer et ajouter au projet une couche des RTSS. """
         layer_rtss = WFSLayerMTQ(
@@ -383,3 +363,82 @@ class fenetreParametre(QDialog, FORM_CLASS):
         layer_rtss.asVectorLayer(use_dt=00)
         # Ajouter la couche au projet
         layer_rtss.show(self.iface, use_style=True)
+
+    # ===========================================================
+    #                    Styles
+    # ===========================================================
+    def set_groupbox_style(self, groupbox):
+        groupbox.setStyleSheet("""
+            QGroupBox {
+                background-color: white;
+                border: 1px solid #B0B0B0;
+                border-radius: 5px;
+                margin-top: 12px;
+                padding: 4px;
+            }
+
+            QGroupBox::title {
+                subcontrol-origin: margin;
+                subcontrol-position: top left;
+                background-color: #4682b4;
+                color: white;
+                padding: 4px 6px;
+                border-radius: 3px;
+                left: 10px;
+            }
+            /* GroupBox cochable */
+            QGroupBox:checkable::indicator {
+                width: 14px;
+                height: 14px;
+            }
+
+            QGroupBox:checkable::title {
+                padding-left: 6px;
+            }
+
+            /* GroupBox désactivé */
+            QGroupBox:disabled {
+                background-color: #F5F5F5;
+                border-color: #D0D0D0;
+            }
+
+            QGroupBox::title:disabled {
+                background-color: #A0A0A0;
+                color: #EEEEEE;
+            }
+        """)
+
+    def set_button_style(self, button, hover=False):
+        if button.isChecked():
+            button.setStyleSheet("""
+                QPushButton {
+                    background-color: #4682b4;
+                    color: white;
+                    border-radius: 6px;
+                    padding: 8px 16px;
+                }
+            """)
+        else:
+            if hover: button.setStyleSheet("""
+                    QPushButton {
+                        background-color: #d3d3d3;
+                        color: black;
+                        border-radius: 6px;
+                        padding: 8px 16px;
+                    }
+                    QPushButton:hover {
+                        background-color: #4682b4;
+                        color: white;
+                    }
+                """)
+            else: button.setStyleSheet("""
+                    QPushButton {
+                        background-color: #d3d3d3;
+                        color: black;
+                        border-radius: 6px;
+                        padding: 8px 16px;
+                    }
+                    QPushButton:disabled {
+                        color: #787878;
+                    }
+                """)

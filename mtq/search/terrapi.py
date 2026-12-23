@@ -1,10 +1,7 @@
 import os
 import requests
-import json
 import logging
 import sys
-
-from qgis.core import QgsJsonUtils, QgsFields, QgsField
 
 class terrapi:
 
@@ -25,13 +22,64 @@ class terrapi:
         if sys.stderr is None: sys.stderr = sys.__stderr__
 
     def documentation(self):
-        os.startfile("https://geoegl.msp.gouv.qc.ca/apis/terrapi/docs")
+        os.startfile("https://igo.mtq.min.intra/apis/terrapi/docs")
 
     def help(self): self.documentation()
 
     def api_base_url(self):
-        return "https://geoegl.msp.gouv.qc.ca/apis/terrapi"
+        return "https://igo.mtq.min.intra/apis/terrapi"
     
+    def get_list_mrc(self):
+        """ Permet de retourner la liste de toutes les MRC """
+        try:
+            url = f"{self.api_base_url()}/mrc"
+            response = requests.get(url)
+            # Erreur si status code != 200
+            response.raise_for_status()
+
+            return response.json().get("features", [])
+
+        except requests.RequestException as e:
+            print(f"Erreur lors de l'appel HTTP : {e}")
+            return None
+        except ValueError as e:
+            print(f"Erreur lors du décodage JSON : {e}")
+            return None
+        
+    def get_list_cep(self):
+        """ Permet de retourner la liste de toutes les CEP """
+        try:
+            url = f"{self.api_base_url()}/circ-prov"
+            response = requests.get(url)
+            # Erreur si status code != 200
+            response.raise_for_status()
+
+            return response.json().get("features", [])
+
+        except requests.RequestException as e:
+            print(f"Erreur lors de l'appel HTTP : {e}")
+            return None
+        except ValueError as e:
+            print(f"Erreur lors du décodage JSON : {e}")
+            return None
+        
+    def get_list_municipalite(self):
+        """ Permet de retourner la liste de toutes les municipalites """
+        try:
+            url = f"{self.api_base_url()}/municipalites"
+            response = requests.get(url)
+            # Erreur si status code != 200
+            response.raise_for_status()
+
+            return response.json().get("features", [])
+
+        except requests.RequestException as e:
+            print(f"Erreur lors de l'appel HTTP : {e}")
+            return None
+        except ValueError as e:
+            print(f"Erreur lors du décodage JSON : {e}")
+            return None
+
     def locate(self, type:str, long:float, lat:float, **kwargs):
         """
         Permet de localiser un types de territoires recherchés avec un point
